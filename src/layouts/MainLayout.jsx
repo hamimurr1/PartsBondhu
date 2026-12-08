@@ -1,0 +1,37 @@
+import React from 'react';
+import { Outlet } from 'react-router-dom';
+import Navbar from '../components/layout/Navbar';
+import CategoryBar from '../components/layout/CategoryBar';
+import Footer from '../components/layout/Footer';
+import Toast from '../components/common/Toast';
+import ScrollToTop from '../components/common/ScrollToTop';
+import AiAssistantDrawer from '../components/common/AiAssistantDrawer';
+
+export default function MainLayout() {
+  return (
+    <div className="min-h-screen flex flex-col bg-bg-light text-text-primary selection:bg-brand-orange selection:text-white">
+      {/* Primary Sticky Header */}
+      <Navbar />
+
+      {/* Secondary Category Ribbon */}
+      <CategoryBar />
+
+      {/* Main Page Content */}
+      <main className="flex-1">
+        <Outlet />
+      </main>
+
+      {/* Footer */}
+      <Footer />
+
+      {/* Toast Notification Container */}
+      <Toast />
+
+      {/* Scroll to Top Utility */}
+      <ScrollToTop />
+
+      {/* Omnipresent AI Spare Parts Assistant */}
+      <AiAssistantDrawer />
+    </div>
+  );
+}

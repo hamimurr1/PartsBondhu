@@ -1,0 +1,77 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    @apply bg-[#F3F5F8] text-[#182235] antialiased font-sans;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    @apply font-heading tracking-tight text-[#14213D];
+  }
+
+  ::selection {
+    background-color: #C92A2A;
+    color: #FFFFFF;
+  }
+}
+
+/* Custom Scrollbars */
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+.scrollbar-none {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #F3F5F8;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #AEBBCB;
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #5A667A;
+}
+
+/* Automotive Engineering Grid & Dark Mesh */
+.tech-grid-pattern {
+  background-size: 32px 32px;
+  background-image: 
+    linear-gradient(to right, rgba(174, 187, 203, 0.4) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(174, 187, 203, 0.4) 1px, transparent 1px);
+}
+
+.tech-grid-dark {
+  background-size: 32px 32px;
+  background-image: 
+    linear-gradient(to right, rgba(174, 187, 203, 0.12) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(174, 187, 203, 0.12) 1px, transparent 1px);
+}
+
+.hero-motorsport-gradient {
+  background: 
+    radial-gradient(circle at 85% 20%, rgba(201, 42, 42, 0.15) 0%, transparent 45%),
+    radial-gradient(circle at 15% 85%, rgba(197, 164, 109, 0.08) 0%, transparent 40%),
+    radial-gradient(circle at 50% 50%, rgba(37, 45, 58, 0.6) 0%, transparent 80%),
+    #14213D;
+}
+
+.hero-petrol-gradient {
+  background: 
+    radial-gradient(circle at 85% 20%, rgba(201, 42, 42, 0.15) 0%, transparent 45%),
+    radial-gradient(circle at 15% 85%, rgba(197, 164, 109, 0.08) 0%, transparent 40%),
+    radial-gradient(circle at 50% 50%, rgba(37, 45, 58, 0.6) 0%, transparent 80%),
+    #14213D;
+}
