@@ -19,6 +19,7 @@ import MerchantDashboard from '../pages/MerchantDashboard';
 import SellerDashboard from '../pages/SellerDashboard';
 import AdminDashboard from '../pages/AdminDashboard';
 import AboutPage from '../pages/About';
+import AiAssistantPage from '../pages/AiAssistant';
 
 function NotFoundPage() {
   return (
@@ -49,6 +50,7 @@ export default function AppRoutes() {
         <Route path="shops" element={<ShopsPage />} />
         <Route path="shop/:shopId" element={<ShopDetailPage />} />
         <Route path="rare-parts-request" element={<RarePartsPage />} />
+        <Route path="ai-assistant" element={<AiAssistantPage />} />
         <Route path="cart" element={<CartPage />} />
         <Route path="checkout" element={<CheckoutPage />} />
         <Route path="login" element={<LoginPage />} />

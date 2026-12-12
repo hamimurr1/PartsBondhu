@@ -112,6 +112,7 @@ export default function Footer() {
               <li><Link to="/marketplace?condition=new" className="hover:text-[#C92A2A] transition-colors">Genuine OEM Parts</Link></li>
               <li><Link to="/marketplace?condition=used" className="hover:text-[#C92A2A] transition-colors">Reconditioned & Used</Link></li>
               <li><Link to="/rare-parts-request" className="hover:text-[#C92A2A] transition-colors">Rare Parts Sourcing</Link></li>
+              <li><Link to="/ai-assistant" className="hover:text-[#C92A2A] transition-colors font-semibold text-[#F3F5F8]">Meku AI Mechanic</Link></li>
               <li><Link to="/shops" className="hover:text-[#C92A2A] transition-colors">Verified Shops Directory</Link></li>
             </ul>
           </div>

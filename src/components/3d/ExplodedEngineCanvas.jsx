@@ -144,9 +144,23 @@ const ENGINE_COLORS = {
   darkGold: 0x80643a,
 };
 
-function smoothStep(edge0, edge1, x) {
-  const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
-  return t * t * (3 - 2 * t);
+/**
+ * Consistent mechanical progress ramp without prolonged tail crawl
+ */
+function linearClamp(edge0, edge1, x) {
+  return Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+}
+
+/**
+ * Constant-velocity mechanical trapezoid ramp (smooth 8% entry/docking blend, steady linear core)
+ * Prevents the final 25% of reassembly from crawling toward docking.
+ */
+function mechanicalEase(edge0, edge1, x) {
+  const t = linearClamp(edge0, edge1, x);
+  const k = 0.08;
+  if (t <= k) return (t * t) / (2 * k * (1 - k));
+  if (t >= 1 - k) return 1 - ((1 - t) * (1 - t)) / (2 * k * (1 - k));
+  return (t - k / 2) / (1 - k);
 }
 
 /**
@@ -198,7 +212,7 @@ function classifyV8Mesh(mesh, pistonSubIndexMap) {
     compId = 'cylinder_head';
     matKey = low.includes('v8_nameplate') ? 'brushedGold' : 'obsidianBlack';
     explodeVec = bankNormal.clone().multiplyScalar(0.42);
-    stageWindow = [0.04, 0.22];
+    stageWindow = [0.00, 0.22];
     if (isLeft) hideInCutaway = true;
   }
   // 3. IGNITION COILS & SPARK PLUGS
@@ -207,7 +221,7 @@ function classifyV8Mesh(mesh, pistonSubIndexMap) {
     matKey = low.includes('spark_plug') ? 'polishedSteel' : 'obsidianBlack';
     const meshLeft = mesh.position.x < 0;
     explodeVec = (meshLeft ? leftNormal : rightNormal).clone().multiplyScalar(0.46);
-    stageWindow = [0.06, 0.24];
+    stageWindow = [0.02, 0.24];
     if (meshLeft) hideInCutaway = true;
   }
   // 4. INTAKE MANIFOLD, RUNNERS, THROTTLE & FUEL RAILS
@@ -232,7 +246,7 @@ function classifyV8Mesh(mesh, pistonSubIndexMap) {
       explodeVec = new THREE.Vector3(0, 0.40, 0);
       if (low.includes('intake_plenum')) isStructuralCutaway = true;
     }
-    stageWindow = [0.05, 0.26];
+    stageWindow = [0.02, 0.26];
   }
   // 5. EXHAUST MANIFOLDS & COLLECTORS
   else if (low.includes('exhaust_runner') || low.includes('exhaust_collector') || low.includes('header_flange')) {
@@ -240,7 +254,7 @@ function classifyV8Mesh(mesh, pistonSubIndexMap) {
     matKey = low.includes('header_flange') ? 'polishedSteel' : 'titaniumSilver';
     const meshLeft = isLeft || mesh.position.x < 0;
     explodeVec = new THREE.Vector3(meshLeft ? -0.34 : 0.34, -0.02, 0.04);
-    stageWindow = [0.16, 0.36];
+    stageWindow = [0.14, 0.34];
     if (meshLeft) hideInCutaway = true;
   }
   // 6. CYLINDER HEADS & SERVICE PORTS
@@ -248,7 +262,7 @@ function classifyV8Mesh(mesh, pistonSubIndexMap) {
     compId = 'cylinder_head';
     matKey = low.includes('service_ports') ? 'brushedGold' : 'graphiteBlock';
     explodeVec = bankNormal.clone().multiplyScalar(0.28);
-    stageWindow = [0.18, 0.38];
+    stageWindow = [0.16, 0.36];
     if (isLeft) isStructuralCutaway = true;
   }
   // 7. VALVE GEAR & CENTRAL CAMSHAFT
@@ -320,7 +334,7 @@ function classifyV8Mesh(mesh, pistonSubIndexMap) {
     compId = 'oil_pan';
     matKey = 'obsidianBlack';
     explodeVec = new THREE.Vector3(0, -0.38, 0);
-    stageWindow = [0.58, 0.78];
+    stageWindow = [0.54, 0.78];
     isStructuralCutaway = true;
   }
   else if (low.includes('oil_pickup') || low.includes('oil_filter')) {
@@ -364,54 +378,58 @@ function classifyV8Mesh(mesh, pistonSubIndexMap) {
  */
 function buildV8MaterialLibrary(cutawayPlane) {
   return {
-    obsidianBlack: new THREE.MeshStandardMaterial({
+    obsidianBlack: new THREE.MeshPhysicalMaterial({
       color: ENGINE_COLORS.obsidianBlack,
-      metalness: 0.42,
-      roughness: 0.34,
-      envMapIntensity: 1.35,
+      metalness: 0.52,
+      roughness: 0.28,
+      clearcoat: 0.42,
+      clearcoatRoughness: 0.22,
+      envMapIntensity: 1.55,
     }),
     obsidianRubber: new THREE.MeshStandardMaterial({
       color: 0x111315,
       metalness: 0.08,
-      roughness: 0.85,
-      envMapIntensity: 0.6,
+      roughness: 0.84,
+      envMapIntensity: 0.65,
     }),
     graphiteBlock: new THREE.MeshStandardMaterial({
       color: ENGINE_COLORS.graphiteBlack,
-      metalness: 0.62,
-      roughness: 0.44,
-      envMapIntensity: 1.4,
+      metalness: 0.72,
+      roughness: 0.34,
+      envMapIntensity: 1.65,
       side: THREE.DoubleSide,
     }),
     graphiteHousing: new THREE.MeshStandardMaterial({
       color: ENGINE_COLORS.graphiteBlack,
-      metalness: 0.50,
-      roughness: 0.42,
-      envMapIntensity: 1.3,
+      metalness: 0.62,
+      roughness: 0.34,
+      envMapIntensity: 1.48,
     }),
     titaniumSilver: new THREE.MeshStandardMaterial({
       color: ENGINE_COLORS.titaniumSilver,
-      metalness: 0.88,
-      roughness: 0.25,
-      envMapIntensity: 1.6,
+      metalness: 0.92,
+      roughness: 0.19,
+      envMapIntensity: 1.85,
     }),
     polishedSteel: new THREE.MeshStandardMaterial({
       color: ENGINE_COLORS.polishedSteel,
-      metalness: 0.94,
-      roughness: 0.14,
-      envMapIntensity: 1.8,
+      metalness: 0.97,
+      roughness: 0.10,
+      envMapIntensity: 2.05,
     }),
-    brushedGold: new THREE.MeshStandardMaterial({
+    brushedGold: new THREE.MeshPhysicalMaterial({
       color: ENGINE_COLORS.brushedGold,
-      metalness: 0.90,
-      roughness: 0.22,
-      envMapIntensity: 1.65,
+      metalness: 0.93,
+      roughness: 0.18,
+      clearcoat: 0.35,
+      clearcoatRoughness: 0.18,
+      envMapIntensity: 1.85,
     }),
     darkGold: new THREE.MeshStandardMaterial({
       color: ENGINE_COLORS.darkGold,
-      metalness: 0.86,
-      roughness: 0.28,
-      envMapIntensity: 1.45,
+      metalness: 0.88,
+      roughness: 0.26,
+      envMapIntensity: 1.5,
     }),
     cutawayPlane,
   };
@@ -641,9 +659,11 @@ function ExplodedEngineCanvasInner() {
       renderer.setSize(width, height);
       renderer.setPixelRatio(Math.min(window.devicePixelRatio, isMobile ? 1.5 : 2));
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.22;
+      renderer.toneMappingExposure = 1.25;
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.localClippingEnabled = true;
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       container.appendChild(renderer.domElement);
       rendererRef.current = renderer;
     } catch (err) {
@@ -660,25 +680,43 @@ function ExplodedEngineCanvasInner() {
     roomEnv.dispose();
     pmremGenerator.dispose();
 
-    // Studio Key + Fill + Brushed Gold Rim Lighting
-    const ambientLight = new THREE.AmbientLight(0xffffff, 0.45);
+    // Studio Key + Fill + Brushed Gold Rim Lighting + Soft Ground Shadow Catcher
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.42);
     scene.add(ambientLight);
 
-    const keyLight = new THREE.DirectionalLight(0xffffff, 2.2);
-    keyLight.position.set(-3, 5, -4);
+    const keyLight = new THREE.DirectionalLight(0xffffff, 2.35);
+    keyLight.position.set(-2.5, 4.5, -3.5);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.width = isMobile ? 512 : 1024;
+    keyLight.shadow.mapSize.height = isMobile ? 512 : 1024;
+    keyLight.shadow.camera.near = 0.5;
+    keyLight.shadow.camera.far = 12;
+    keyLight.shadow.camera.left = -1.4;
+    keyLight.shadow.camera.right = 1.4;
+    keyLight.shadow.camera.top = 1.4;
+    keyLight.shadow.camera.bottom = -1.4;
+    keyLight.shadow.bias = -0.0005;
     scene.add(keyLight);
 
-    const fillLight = new THREE.DirectionalLight(0xd4d8dd, 1.3);
+    const fillLight = new THREE.DirectionalLight(0xd4d8dd, 1.35);
     fillLight.position.set(4, 2, 4);
     scene.add(fillLight);
 
-    const goldRimLight = new THREE.DirectionalLight(0xc5a15b, 1.6);
+    const goldRimLight = new THREE.DirectionalLight(0xc5a15b, 1.7);
     goldRimLight.position.set(2, 4, -5);
     scene.add(goldRimLight);
 
-    const underLight = new THREE.PointLight(0xaeb4bc, 0.9, 6);
+    const underLight = new THREE.PointLight(0xaeb4bc, 0.95, 6);
     underLight.position.set(0, -1.5, 0);
     scene.add(underLight);
+
+    const shadowPlaneGeo = new THREE.PlaneGeometry(4, 4);
+    const shadowPlaneMat = new THREE.ShadowMaterial({ opacity: 0.36 });
+    const shadowPlane = new THREE.Mesh(shadowPlaneGeo, shadowPlaneMat);
+    shadowPlane.rotation.x = -Math.PI / 2;
+    shadowPlane.position.y = -0.52;
+    shadowPlane.receiveShadow = true;
+    scene.add(shadowPlane);
 
     // OrbitControls: smooth damping, controlled wheel zoom, mobile pinch-to-zoom
     const controls = new OrbitControls(camera, renderer.domElement);
@@ -748,6 +786,8 @@ function ExplodedEngineCanvasInner() {
           // Clone material for meshes that support section clipping so exploded mode stays unclipped
           const meshMat = info.isStructuralCutaway ? baseMat.clone() : baseMat;
           child.material = meshMat;
+          child.castShadow = true;
+          child.receiveShadow = true;
 
           const rec = {
             mesh: child,
@@ -941,6 +981,9 @@ function ExplodedEngineCanvasInner() {
     const boxTmp = new THREE.Box3();
     const vecTmp = new THREE.Vector3();
 
+    let lastStageReported = 1;
+    let lastExpReported = 0;
+
     const animate = (now) => {
       rafId = requestAnimationFrame(animate);
       const dt = Math.min((now - lastTime) / 1000, 0.08);
@@ -954,27 +997,32 @@ function ExplodedEngineCanvasInner() {
         rootGroupRef.current.rotation.y += mode === 'cutaway' ? 0.0012 : 0.0022;
       }
 
-      // 1. EXPLODED VIEW 10-STAGE SEQUENTIAL CYCLE
+      // 1. EXPLODED VIEW 10-STAGE SEQUENTIAL CYCLE (11.2s balanced cadence, zero tail crawl)
       if (mode === 'exploded') {
         if (playing) {
-          // 18s full cycle across 10 stages (assemble -> explode -> hold -> reassemble)
-          timelineCycleRef.current = (timelineCycleRef.current + dt / 18) % 1.0;
+          // 11.2s full cycle (20% faster than 14s) with uniform assembly speed through final docking
+          timelineCycleRef.current = (timelineCycleRef.current + dt / 11.2) % 1.0;
           const t = timelineCycleRef.current;
 
-          // Update stage 1..10 telemetry
           const stageNum = Math.min(10, Math.floor(t * 10) + 1);
-          setCurrentStage(stageNum);
+          if (stageNum !== lastStageReported) {
+            lastStageReported = stageNum;
+            setCurrentStage(stageNum);
+          }
 
-          // Map t (0..1) into mechanical explosion factor (0..1..0) with brief hold at peak
+          // Constant-rate master progression paired with trapezoid per-part easing removes final 25% slowdown
           let factor = 0;
-          if (t < 0.06) factor = 0; // Stage 1: Assembled
-          else if (t < 0.74) factor = smoothStep(0.06, 0.74, t); // Stages 2..7 sequential outward
-          else if (t < 0.86) factor = 1.0; // Stage 8: Hold exploded & show labels
-          else if (t < 0.98) factor = 1.0 - smoothStep(0.86, 0.98, t); // Stage 9: Reverse assembly
-          else factor = 0; // Stage 10: Restored
+          if (t < 0.04) factor = 0; // Stage 1: Assembled start
+          else if (t < 0.46) factor = linearClamp(0.04, 0.46, t); // Stages 2..7 steady outward
+          else if (t < 0.54) factor = 1.0; // Stage 8: Brief exploded inspection hold
+          else if (t < 0.85) factor = 1.0 - linearClamp(0.54, 0.85, t); // Stage 9: Crisp consistent-speed assembly
+          else factor = 0; // Stage 10: ~1.68s clean assembled display hold
 
           explosionRef.current = factor;
-          setExplosionProgress(factor);
+          if (Math.abs(factor - lastExpReported) >= 0.01 || factor === 0 || factor === 1) {
+            lastExpReported = factor;
+            setExplosionProgress(factor);
+          }
         }
 
         const exp = explosionRef.current;
@@ -986,9 +1034,9 @@ function ExplodedEngineCanvasInner() {
             r.mesh.material.clippingPlanes = null;
             r.mesh.material.needsUpdate = true;
           }
-          // Stage-windowed displacement for staggered mechanical separation!
+          // Single balanced sinusoidal ease per component window keeps final docking crisp & responsive
           const [w0, w1] = r.stageWindow;
-          const localT = smoothStep(w0, w1, exp);
+          const localT = mechanicalEase(w0, w1, exp);
           r.mesh.position.set(
             r.origPos.x + r.explodeVec.x * localT,
             r.origPos.y + r.explodeVec.y * localT,

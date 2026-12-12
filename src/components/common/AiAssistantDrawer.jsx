@@ -1,29 +1,43 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { 
-  Sparkles, X, Send, Mic, MicOff, ShoppingBag, 
-  ArrowRight, Bot, User, Check, RefreshCw, Volume2 
+import { Link, useLocation } from 'react-router-dom';
+import {
+  X, Send, Mic, MicOff, ShoppingBag,
+  ArrowRight, User, RefreshCw, ExternalLink, Check
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import MekuCharacter from '../ai/MekuCharacter';
 import { useMarketplace } from '../../context/MarketplaceContext';
+import {
+  EMPTY_INQUIRY,
+  sendAssistantMessage,
+  AI_SUGGESTED_PROMPTS,
+  transcribeVoiceInput,
+} from '../../services/aiAssistantService';
 
 export default function AiAssistantDrawer() {
-  const { 
-    isAiOpen, 
-    setIsAiOpen, 
-    aiInitialQuery, 
-    setAiInitialQuery, 
-    products, 
-    addToCart, 
-    formatPrice, 
-    language 
+  const { pathname } = useLocation();
+  const isAiPage = pathname === '/ai-assistant';
+  const {
+    isAiOpen,
+    setIsAiOpen,
+    aiInitialQuery,
+    setAiInitialQuery,
+    products,
+    addToCart,
+    formatPrice,
+    language
   } = useMarketplace();
 
+  const [drawerInquiry, setDrawerInquiry] = useState({ ...EMPTY_INQUIRY });
+  const [drawerMekuState, setDrawerMekuState] = useState('greeting');
   const [messages, setMessages] = useState([
     {
       id: 'm-1',
       sender: 'ai',
-      text: 'আসসালামু আলাইকুম! আমি PartsBondhu AI সহকারী। আপনার যেকোনো মোটরসাইকেল, গাড়ি বা ট্রাক্টরের স্পেয়ার পার্টস খুঁজে পেতে আমাকে সরাসরি বাংলা অথবা ইংরেজিতে বলুন।',
-      textEn: 'Hello! I am PartsBondhu AI Assistant. Tell me what automotive or agricultural spare part you need in Bangla or English, and I will find the exact match from verified sellers.',
+      isDemo: true,
+      outcomeState: 'greeting',
+      textBn: 'আসসালামু আলাইকুম! আমি মেকু (Meku)। আপনার গাড়ি বা বাইকের কোন পার্টসটি খুঁজে দিচ্ছি?',
+      textEn: "Hello! I'm Meku, your PartsBondhu mechanic. Which car or bike part are you looking for?",
       time: 'Just now'
     }
   ]);
@@ -31,19 +45,24 @@ export default function AiAssistantDrawer() {
   const [inputText, setInputText] = useState('');
   const [isRecording, setIsRecording] = useState(false);
   const [isThinking, setIsThinking] = useState(false);
+  const [confirmProductId, setConfirmProductId] = useState(null);
   const messagesEndRef = useRef(null);
-
-  const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  };
 
   useEffect(() => {
     if (isAiOpen) {
-      scrollToBottom();
+      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+      setDrawerMekuState('greeting');
+      const t = setTimeout(() => setDrawerMekuState((c) => (c === 'greeting' ? 'idle' : c)), 2500);
+      return () => clearTimeout(t);
     }
-  }, [messages, isAiOpen]);
+  }, [isAiOpen]);
 
-  // If triggered with an initial query from another page
+  useEffect(() => {
+    if (isAiOpen) {
+      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [messages, isAiOpen, isThinking]);
+
   useEffect(() => {
     if (aiInitialQuery && isAiOpen) {
       handleUserSend(aiInitialQuery);
@@ -51,136 +70,127 @@ export default function AiAssistantDrawer() {
     }
   }, [aiInitialQuery, isAiOpen]);
 
-  const sampleSuggestions = [
-    'আমার Yamaha FZ বাইকের rear brake pad লাগবে',
-    'Honda CB horn price in Dhaka',
-    'Sonalika tractor hydraulic pump',
-    'Toyota Axio reconditioned engine head'
-  ];
-
-  const handleUserSend = (textToSend) => {
-    const query = textToSend || inputText;
-    if (!query.trim()) return;
+  const handleUserSend = async (textToSend) => {
+    const query = (textToSend !== undefined ? textToSend : inputText).trim();
+    if (!query || isThinking) return;
 
     const userMsg = {
       id: `u-${Date.now()}`,
       sender: 'user',
       text: query,
-      time: 'Now'
+      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     };
 
     setMessages((prev) => [...prev, userMsg]);
     setInputText('');
     setIsThinking(true);
+    setDrawerMekuState('searching');
 
-    // Intelligent Mock Search for matching parts
-    setTimeout(() => {
-      const lower = query.toLowerCase();
-      let matched = [];
+    const aiReply = await sendAssistantMessage({
+      message: query,
+      inquiryState: drawerInquiry,
+      language: language || 'bn',
+      products,
+    });
 
-      if (lower.includes('brake') || lower.includes('ব্রেক') || lower.includes('fz')) {
-        matched = products.filter(p => p.id === 'pb-001');
-      } else if (lower.includes('horn') || lower.includes('হর্ন') || lower.includes('cb')) {
-        matched = products.filter(p => p.id === 'pb-003');
-      } else if (lower.includes('clutch') || lower.includes('ক্লাচ') || lower.includes('pulsar')) {
-        matched = products.filter(p => p.id === 'pb-002');
-      } else if (lower.includes('tractor') || lower.includes('ট্রাক্টর') || lower.includes('pump') || lower.includes('পাম্প')) {
-        matched = products.filter(p => p.id === 'pb-005');
-      } else if (lower.includes('head') || lower.includes('engine') || lower.includes('ইঞ্জিন') || lower.includes('axio')) {
-        matched = products.filter(p => p.id === 'pb-007');
-      } else {
-        // Fallback matched
-        matched = products.slice(0, 2);
-      }
-
-      const aiReply = {
-        id: `ai-${Date.now()}`,
-        sender: 'ai',
-        text: `আমি আপনার জন্য ${matched.length} টি মানানসই স্পেয়ার পার্টস খুঁজে পেয়েছি। বিক্রেতা এবং ওয়ারেন্টি পরীক্ষা করে সরাসরি অর্ডার করতে পারেন:`,
-        textEn: `I found ${matched.length} matching spare parts from verified merchants matching your vehicle specifications:`,
-        recommendedProducts: matched,
-        time: 'Now'
-      };
-
-      setMessages((prev) => [...prev, aiReply]);
-      setIsThinking(false);
-    }, 1200);
+    if (aiReply.updatedInquiry) {
+      setDrawerInquiry(aiReply.updatedInquiry);
+    }
+    setMessages((prev) => [...prev, aiReply]);
+    setIsThinking(false);
+    setDrawerMekuState(aiReply.outcomeState || 'idle');
   };
 
   const toggleVoiceSimulation = () => {
     if (!isRecording) {
       setIsRecording(true);
-      // Simulate speech-to-text audio capture
-      setTimeout(() => {
+      setDrawerMekuState('listening');
+      setTimeout(async () => {
+        const res = await transcribeVoiceInput({ language: language || 'bn', sampleIndex: 0 });
         setIsRecording(false);
-        setInputText('আমার Yamaha FZ বাইকের rear brake pad লাগবে');
-      }, 2500);
+        setDrawerMekuState('idle');
+        setInputText(res.transcript);
+      }, 1700);
     } else {
       setIsRecording(false);
+      setDrawerMekuState('idle');
     }
   };
 
   return (
     <>
-      {/* Floating Launcher Button (Motorsport Navy & Racing Red) */}
-      <motion.button
-        whileHover={{ scale: 1.06 }}
-        whileTap={{ scale: 0.95 }}
-        onClick={() => setIsAiOpen(true)}
-        className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-30 flex items-center gap-2 p-3 sm:px-4 sm:py-3 rounded-full bg-[#14213D] text-[#F3F5F8] font-semibold shadow-panel border border-[#C92A2A]/50 hover:border-[#C92A2A] hover:bg-[#252D3A] transition-all"
-        title="Open PartsBondhu AI Assistant"
-      >
-        <div className="relative">
-          <Sparkles className="w-5 h-5 text-[#C92A2A]" />
-          <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-[#C92A2A] ring-1 ring-white" />
-        </div>
-        <span className="hidden sm:inline text-xs font-heading font-bold tracking-wide">PartsBondhu AI</span>
-      </motion.button>
+      {/* Floating Meku Launcher Pill (Hidden inside /ai-assistant) */}
+      {!isAiPage && (
+        <motion.button
+          whileHover={{ scale: 1.05 }}
+          whileTap={{ scale: 0.95 }}
+          onClick={() => setIsAiOpen(true)}
+          className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-30 flex items-center gap-2 p-2 sm:pr-4 sm:pl-2 sm:py-2 rounded-full bg-[#14213D] text-[#F3F5F8] font-semibold shadow-panel border border-[#C92A2A]/55 hover:border-[#C92A2A] hover:bg-[#252D3A] transition-all"
+          title="Ask Meku (AI Mechanic)"
+        >
+          <div className="w-9 h-9 rounded-full bg-[#0E172B] border border-[#C5A46D]/45 overflow-hidden flex items-center justify-center shrink-0">
+            <MekuCharacter state="greeting" size="xs" />
+          </div>
+          <div className="hidden sm:flex flex-col items-start leading-tight">
+            <span className="text-xs font-heading font-bold tracking-wide text-white">মেকু · Ask Meku</span>
+            <span className="text-[9px] font-mono text-[#C5A46D] uppercase">AI Mechanic</span>
+          </div>
+        </motion.button>
+      )}
 
-      {/* Drawer Overlay & Panel */}
+      {/* Quick Drawer Overlay & Panel */}
       <AnimatePresence>
         {isAiOpen && (
           <div className="fixed inset-0 z-50 flex justify-end">
-            {/* Backdrop */}
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setIsAiOpen(false)}
-              className="fixed inset-0 bg-navy-950/60 backdrop-blur-sm"
+              className="fixed inset-0 bg-[#0E172B]/65 backdrop-blur-sm"
             />
 
-            {/* Slide-in Drawer */}
             <motion.div
               initial={{ x: '100%' }}
               animate={{ x: 0 }}
               exit={{ x: '100%' }}
-              transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-              className="relative w-full max-w-lg bg-navy-950 text-white h-full shadow-2xl flex flex-col border-l border-navy-800 z-10"
+              transition={{ type: 'spring', damping: 25, stiffness: 220 }}
+              className="relative w-full max-w-lg bg-[#0E172B] text-white h-full shadow-2xl flex flex-col border-l border-[#252D3A] z-10"
             >
-              {/* Header */}
-              <div className="p-4 border-b border-navy-800 flex items-center justify-between bg-navy-900">
+              {/* Header featuring Meku */}
+              <div className="p-4 border-b border-[#252D3A] flex items-center justify-between bg-[#14213D]">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-brand-orange to-brand-cyan flex items-center justify-center text-white shadow-glow-orange">
-                    <Sparkles className="w-5 h-5" />
+                  <div className="w-20 h-20 rounded-xl bg-[#0E172B] border border-[#C5A46D]/50 flex items-center justify-center overflow-hidden shrink-0">
+                    <MekuCharacter state={drawerMekuState} size="drawer" />
                   </div>
                   <div>
                     <div className="flex items-center gap-2">
-                      <h3 className="font-heading font-bold text-base text-white">PartsBondhu AI</h3>
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-brand-cyan/20 text-brand-cyan border border-brand-cyan/30">
-                        Smart Finder
+                      <h3 className="font-heading font-bold text-base text-white">মেকু (Meku)</h3>
+                      <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-[#C92A2A]/20 text-[#F3F5F8] border border-[#C92A2A]/40">
+                        DEMO MODE
                       </span>
                     </div>
-                    <p className="text-xs text-slate-400">Natural Language Spare Parts Search</p>
+                    <p className="text-[11px] text-[#AEBBCB]">Your Friendly AI Mechanic</p>
                   </div>
                 </div>
 
-                <button
-                  onClick={() => setIsAiOpen(false)}
-                  className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-navy-800 transition-colors"
-                >
-                  <X className="w-5 h-5" />
-                </button>
+                <div className="flex items-center gap-2">
+                  <Link
+                    to="/ai-assistant"
+                    onClick={() => setIsAiOpen(false)}
+                    className="px-2.5 py-1.5 rounded-lg bg-[#C92A2A] hover:bg-[#A91F1F] text-white text-[11px] font-semibold flex items-center gap-1 transition-colors"
+                  >
+                    <span>Full View</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </Link>
+                  <button
+                    onClick={() => setIsAiOpen(false)}
+                    className="p-2 rounded-lg text-[#AEBBCB] hover:text-white hover:bg-[#252D3A] transition-colors"
+                    aria-label="Close AI drawer"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
               </div>
 
               {/* Chat Message Stream */}
@@ -193,70 +203,147 @@ export default function AiAssistantDrawer() {
                       className={`flex gap-3 ${isUser ? 'justify-end' : 'justify-start'}`}
                     >
                       {!isUser && (
-                        <div className="w-8 h-8 rounded-lg bg-brand-orange/20 text-brand-orange flex items-center justify-center shrink-0 mt-0.5 border border-brand-orange/30">
-                          <Bot className="w-4 h-4" />
+                        <div className="w-8 h-8 rounded-lg bg-[#14213D] flex items-center justify-center shrink-0 mt-0.5 border border-[#C5A46D]/35 overflow-hidden">
+                          <MekuCharacter state={msg.outcomeState || 'idle'} size="xs" />
                         </div>
                       )}
 
-                      <div className={`max-w-[85%] space-y-3 ${isUser ? 'items-end' : 'items-start'}`}>
+                      <div className={`max-w-[85%] space-y-2.5 ${isUser ? 'items-end' : 'items-start'}`}>
                         <div
                           className={`p-3.5 rounded-2xl ${
                             isUser
-                              ? 'bg-brand-orange text-white rounded-tr-none font-medium'
-                              : 'bg-navy-900 border border-navy-800 text-slate-200 rounded-tl-none'
+                              ? 'bg-[#C92A2A] text-white rounded-tr-none font-medium'
+                              : 'bg-[#14213D] border border-[#252D3A] text-[#F3F5F8] rounded-tl-none'
                           }`}
                         >
-                          <p className="leading-relaxed">
-                            {language === 'bn' ? msg.text : (msg.textEn || msg.text)}
+                          {!isUser && msg.isDemo && (
+                            <span className="inline-block mb-1.5 px-1.5 py-0.5 rounded bg-[#252D3A] text-[#C5A46D] text-[9px] font-mono uppercase tracking-wider">
+                              Meku • Demo Catalog
+                            </span>
+                          )}
+                          <p className="leading-relaxed whitespace-pre-line text-xs sm:text-[13px]">
+                            {language === 'en' && msg.textEn ? msg.textEn : (msg.textBn || msg.text)}
                           </p>
-                          <span className="block text-[10px] opacity-60 text-right mt-1">
+                          <span className="block text-[10px] opacity-60 text-right mt-1.5 font-mono">
                             {msg.time}
                           </span>
                         </div>
 
-                        {/* If AI recommended products attached to message */}
-                        {msg.recommendedProducts && (
-                          <div className="space-y-2 mt-2">
+                        {!isUser && msg.quickReplies && msg.quickReplies.length > 0 && (
+                          <div className="flex flex-wrap gap-1.5">
+                            {msg.quickReplies.map((qr, i) => (
+                              <button
+                                key={i}
+                                type="button"
+                                onClick={() => handleUserSend(qr)}
+                                className="px-2.5 py-1 rounded-full bg-[#252D3A] hover:bg-[#C92A2A] text-white text-[11px] font-semibold border border-[#AEBBCB]/20 transition-colors"
+                              >
+                                {qr}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+
+                        {msg.recommendedProducts && msg.recommendedProducts.length > 0 && (
+                          <div className="space-y-2">
                             {msg.recommendedProducts.map((p) => (
                               <div
                                 key={p.id}
-                                className="p-3 rounded-xl bg-navy-900/90 border border-navy-700/80 hover:border-brand-orange/60 transition-all flex items-center gap-3"
+                                className="p-3 rounded-xl bg-[#14213D] border border-[#252D3A] hover:border-[#C92A2A]/50 transition-all space-y-2"
                               >
-                                <img
-                                  src={p.images?.[0]}
-                                  alt={p.name}
-                                  className="w-14 h-14 rounded-lg object-cover bg-slate-800 shrink-0"
-                                />
-                                <div className="flex-1 min-w-0">
-                                  <h4 className="text-xs font-bold text-white truncate" title={p.name}>
-                                    {p.name}
-                                  </h4>
-                                  <div className="flex items-center gap-2 text-[11px] text-slate-400 mt-0.5">
-                                    <span className="font-mono text-brand-cyan">OEM: {p.partNumber}</span>
-                                    <span>•</span>
-                                    <span>{p.seller?.location}</span>
-                                  </div>
-                                  <div className="flex items-center justify-between mt-1">
-                                    <span className="text-xs font-bold text-amber-400">
-                                      {formatPrice(p.price)}
-                                    </span>
-                                    <button
-                                      onClick={() => addToCart(p, 1)}
-                                      className="px-2.5 py-1 rounded bg-brand-orange hover:bg-brand-orange-hover text-white text-[11px] font-bold flex items-center gap-1 transition-colors"
+                                <div className="flex items-center gap-3">
+                                  <img
+                                    src={p.images?.[0]}
+                                    alt={p.name}
+                                    className="w-12 h-12 rounded-lg object-cover bg-[#252D3A] shrink-0"
+                                  />
+                                  <div className="flex-1 min-w-0">
+                                    <Link
+                                      to={`/product/${p.id}`}
+                                      onClick={() => setIsAiOpen(false)}
+                                      className="text-xs font-bold text-white hover:text-[#C92A2A] truncate block"
                                     >
-                                      <ShoppingBag className="w-3 h-3" />
-                                      <span>Add</span>
-                                    </button>
+                                      {p.name}
+                                    </Link>
+                                    <div className="flex items-center gap-2 text-[10px] text-[#AEBBCB] mt-0.5 font-mono">
+                                      <span>OEM: {p.partNumber}</span>
+                                      <span>•</span>
+                                      <span>{p.seller?.location}</span>
+                                    </div>
+                                    <div className="flex items-center justify-between mt-1.5">
+                                      <span className="text-xs font-bold text-[#C5A46D]">
+                                        {formatPrice(p.price)}
+                                      </span>
+                                      <div className="flex items-center gap-1.5">
+                                        <Link
+                                          to={`/product/${p.id}`}
+                                          onClick={() => setIsAiOpen(false)}
+                                          className="px-2 py-1 rounded bg-[#252D3A] hover:bg-[#323C4D] text-[#AEBBCB] hover:text-white text-[10px] font-semibold"
+                                        >
+                                          View
+                                        </Link>
+                                        <button
+                                          type="button"
+                                          onClick={() => setConfirmProductId(p.id)}
+                                          className="px-2.5 py-1 rounded bg-[#C92A2A] hover:bg-[#A91F1F] text-white text-[10px] font-bold flex items-center gap-1"
+                                        >
+                                          <ShoppingBag className="w-3 h-3" />
+                                          <span>Add</span>
+                                        </button>
+                                      </div>
+                                    </div>
                                   </div>
                                 </div>
+
+                                {confirmProductId === p.id && (
+                                  <div className="pt-2 border-t border-[#252D3A] flex items-center justify-between text-[11px]">
+                                    <span className="text-[#C5A46D]">Confirm adding to cart?</span>
+                                    <div className="flex gap-1.5">
+                                      <button
+                                        type="button"
+                                        onClick={() => setConfirmProductId(null)}
+                                        className="px-2 py-0.5 rounded bg-[#252D3A] text-[#AEBBCB]"
+                                      >
+                                        Cancel
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          addToCart(p, 1);
+                                          setConfirmProductId(null);
+                                        }}
+                                        className="px-2.5 py-0.5 rounded bg-[#C92A2A] text-white font-bold flex items-center gap-1"
+                                      >
+                                        <Check className="w-3 h-3" />
+                                        <span>Confirm</span>
+                                      </button>
+                                    </div>
+                                  </div>
+                                )}
                               </div>
+                            ))}
+                          </div>
+                        )}
+
+                        {msg.suggestedActions && msg.suggestedActions.length > 0 && (
+                          <div className="flex flex-wrap gap-1.5">
+                            {msg.suggestedActions.map((act, idx) => (
+                              <Link
+                                key={idx}
+                                to={act.to}
+                                onClick={() => setIsAiOpen(false)}
+                                className="px-2.5 py-1 rounded-lg bg-[#252D3A] hover:bg-[#C92A2A] text-[#F3F5F8] text-[11px] font-semibold flex items-center gap-1 transition-colors"
+                              >
+                                <span>{act.label}</span>
+                                <ArrowRight className="w-3 h-3" />
+                              </Link>
                             ))}
                           </div>
                         )}
                       </div>
 
                       {isUser && (
-                        <div className="w-8 h-8 rounded-lg bg-navy-800 text-slate-300 flex items-center justify-center shrink-0 mt-0.5 border border-navy-700">
+                        <div className="w-8 h-8 rounded-lg bg-[#252D3A] text-[#AEBBCB] flex items-center justify-center shrink-0 mt-0.5 border border-[#AEBBCB]/20">
                           <User className="w-4 h-4" />
                         </div>
                       )}
@@ -264,54 +351,51 @@ export default function AiAssistantDrawer() {
                   );
                 })}
 
-                {/* Thinking indicator */}
                 {isThinking && (
-                  <div className="flex items-center gap-2 text-slate-400 text-xs pl-11">
-                    <RefreshCw className="w-4 h-4 animate-spin text-brand-cyan" />
-                    <span>Searching catalog & matching seller parts...</span>
+                  <div className="flex items-center gap-2 text-[#AEBBCB] text-xs pl-11">
+                    <RefreshCw className="w-3.5 h-3.5 animate-spin text-[#C92A2A]" />
+                    <span>মেকু ডেমো ক্যাটালগ খুঁজছে...</span>
                   </div>
                 )}
 
                 <div ref={messagesEndRef} />
               </div>
 
-              {/* Suggestions chips */}
-              <div className="px-4 py-2 border-t border-navy-800/80 bg-navy-900/40">
-                <p className="text-[11px] text-slate-400 font-medium mb-1.5 flex items-center gap-1">
-                  <span>Suggested questions:</span>
+              {/* Suggestions */}
+              <div className="px-4 py-2 border-t border-[#252D3A] bg-[#14213D]/60">
+                <p className="text-[10px] text-[#AEBBCB] font-mono uppercase tracking-wider mb-1.5">
+                  মেকুকে জিজ্ঞাসা করুন:
                 </p>
-                <div className="flex flex-wrap gap-1.5">
-                  {sampleSuggestions.map((sug, i) => (
+                <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                  {AI_SUGGESTED_PROMPTS.slice(0, 4).map((sug) => (
                     <button
-                      key={i}
-                      onClick={() => handleUserSend(sug)}
-                      className="px-2.5 py-1 rounded-full bg-navy-800 hover:bg-navy-700 text-slate-300 hover:text-white border border-navy-700 text-[11px] transition-colors"
+                      key={sug.id}
+                      onClick={() => handleUserSend(sug.text)}
+                      className="shrink-0 px-2.5 py-1 rounded-full bg-[#252D3A] hover:bg-[#C92A2A] text-[#F3F5F8] border border-[#AEBBCB]/20 text-[11px] transition-colors whitespace-nowrap"
                     >
-                      {sug}
+                      {sug.text}
                     </button>
                   ))}
                 </div>
               </div>
 
-              {/* Voice waveform simulation banner if recording */}
               {isRecording && (
-                <div className="px-4 py-2.5 bg-brand-orange/15 border-t border-brand-orange/30 flex items-center justify-between text-xs text-brand-orange">
+                <div className="px-4 py-2.5 bg-[#C92A2A]/15 border-t border-[#C92A2A]/30 flex items-center justify-between text-xs text-white">
                   <div className="flex items-center gap-2">
-                    <span className="w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping" />
-                    <span className="font-semibold">Listening to voice (Bangla/English)...</span>
+                    <span className="w-2 h-2 rounded-full bg-[#C92A2A] animate-ping" />
+                    <span className="font-semibold">Meku Listening (Demo Fallback)...</span>
                   </div>
-                  {/* Voice waveform animation */}
                   <div className="flex items-center gap-1 h-4">
-                    <span className="w-1 h-3 bg-brand-orange animate-pulse" />
-                    <span className="w-1 h-5 bg-brand-orange animate-pulse" />
-                    <span className="w-1 h-2 bg-brand-orange animate-pulse" />
-                    <span className="w-1 h-4 bg-brand-orange animate-pulse" />
+                    <span className="w-1 h-3 bg-[#C92A2A] animate-pulse" />
+                    <span className="w-1 h-4 bg-[#C5A46D] animate-pulse" />
+                    <span className="w-1 h-2 bg-[#C92A2A] animate-pulse" />
+                    <span className="w-1 h-4 bg-[#C5A46D] animate-pulse" />
                   </div>
                 </div>
               )}
 
               {/* Input Form */}
-              <div className="p-3 border-t border-navy-800 bg-navy-900">
+              <div className="p-3 border-t border-[#252D3A] bg-[#14213D]">
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
@@ -324,10 +408,10 @@ export default function AiAssistantDrawer() {
                     onClick={toggleVoiceSimulation}
                     className={`p-2.5 rounded-xl border transition-all ${
                       isRecording
-                        ? 'bg-rose-500/20 border-rose-500 text-rose-400'
-                        : 'bg-navy-800 border-navy-700 text-slate-400 hover:text-brand-orange hover:bg-navy-700'
+                        ? 'bg-[#C92A2A]/20 border-[#C92A2A] text-[#C92A2A]'
+                        : 'bg-[#252D3A] border-[#AEBBCB]/20 text-[#AEBBCB] hover:text-white'
                     }`}
-                    title={isRecording ? 'Stop voice recognition' : 'Speak part name (Microphone)'}
+                    title="Voice Demo"
                   >
                     {isRecording ? <MicOff className="w-4 h-4 animate-pulse" /> : <Mic className="w-4 h-4" />}
                   </button>
@@ -335,21 +419,25 @@ export default function AiAssistantDrawer() {
                   <input
                     type="text"
                     value={inputText}
-                    onChange={(e) => setInputText(e.target.value)}
-                    placeholder="Type part name in Bangla or English..."
-                    className="flex-1 bg-navy-950 border border-navy-700 rounded-xl px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-brand-orange"
+                    onFocus={() => setDrawerMekuState('listening')}
+                    onChange={(e) => {
+                      setDrawerMekuState('listening');
+                      setInputText(e.target.value);
+                    }}
+                    placeholder="মেকুকে বাংলা বা ইংরেজিতে বলুন..."
+                    className="flex-1 min-w-0 bg-[#0E172B] border border-[#252D3A] focus:border-[#C92A2A] rounded-xl px-3.5 py-2 text-xs text-white placeholder-[#AEBBCB]/50 focus:outline-none"
                   />
 
                   <button
                     type="submit"
-                    disabled={!inputText.trim()}
-                    className="p-2.5 rounded-xl bg-brand-orange hover:bg-brand-orange-hover text-white disabled:opacity-40 disabled:cursor-not-allowed transition-colors shadow-glow-orange"
+                    disabled={!inputText.trim() || isThinking}
+                    className="p-2.5 rounded-xl bg-[#C92A2A] hover:bg-[#A91F1F] text-white disabled:opacity-40 transition-colors"
                   >
                     <Send className="w-4 h-4" />
                   </button>
                 </form>
-                <p className="text-[10px] text-slate-500 mt-1.5 text-center">
-                  PartsBondhu AI v2.4 • Connected to Bangladesh live inventory
+                <p className="text-[10px] text-[#AEBBCB]/70 mt-1.5 text-center">
+                  Meku Demo Mode • Open Full View for image ID, TTS & consultation history
                 </p>
               </div>
             </motion.div>

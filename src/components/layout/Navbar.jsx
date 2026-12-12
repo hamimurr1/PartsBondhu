@@ -265,17 +265,21 @@ export default function Navbar() {
                 )}
               </form>
 
-              {/* 2. AI Search (Racing Red Outlined Button) */}
-              <motion.button
-                whileHover={{ y: -1, scale: 1.02 }}
-                whileTap={{ scale: 0.96 }}
-                onClick={() => setIsAiOpen(true)}
-                className="hidden sm:flex items-center gap-1.5 h-9 px-2 xl:px-2.5 rounded-xl border border-[#AEBBCB]/30 bg-[#252D3A]/50 hover:bg-[#252D3A] hover:border-[#C92A2A]/60 text-[#F3F5F8] hover:text-white text-xs font-semibold backdrop-blur-sm transition-all duration-200 ease-out group whitespace-nowrap shrink-0"
-                title="PartsBondhu AI Parts Finder"
-              >
-                <Sparkles className="w-3.5 h-3.5 text-[#C92A2A] group-hover:rotate-12 transition-transform shrink-0" />
-                <span className="font-heading tracking-wide">AI Search</span>
-              </motion.button>
+              {/* 2. AI Search -> Navigate to Dedicated PartsBondhu AI Assistant Workspace */}
+              <motion.div whileHover={{ y: -1, scale: 1.02 }} whileTap={{ scale: 0.96 }}>
+                <Link
+                  to="/ai-assistant"
+                  className={`hidden sm:flex items-center gap-1.5 h-9 px-2 xl:px-2.5 rounded-xl border text-xs font-semibold backdrop-blur-sm transition-all duration-200 ease-out group whitespace-nowrap shrink-0 ${
+                    pathname === '/ai-assistant'
+                      ? 'border-[#C92A2A] bg-[#C92A2A]/20 text-white shadow-sm'
+                      : 'border-[#AEBBCB]/30 bg-[#252D3A]/50 hover:bg-[#252D3A] hover:border-[#C92A2A]/60 text-[#F3F5F8] hover:text-white'
+                  }`}
+                  title="Open PartsBondhu AI Assistant"
+                >
+                  <Sparkles className="w-3.5 h-3.5 text-[#C92A2A] group-hover:rotate-12 transition-transform shrink-0" />
+                  <span className="font-heading tracking-wide">AI Search</span>
+                </Link>
+              </motion.div>
 
               {/* 3. Wishlist (Minimal Icon Button) */}
               <motion.div whileHover={{ y: -1, scale: 1.02 }} whileTap={{ scale: 0.96 }}>
@@ -453,6 +457,17 @@ export default function Navbar() {
                     <ArrowRight className="w-3.5 h-3.5 opacity-40" />
                   </Link>
                 ))}
+
+                <Link
+                  to="/ai-assistant"
+                  className="px-3 py-2.5 rounded-xl text-xs font-semibold text-[#F3F5F8] hover:text-white bg-[#C92A2A]/20 border border-[#C92A2A]/40 flex items-center justify-between transition-all duration-200"
+                >
+                  <span className="flex items-center gap-2">
+                    <Sparkles className="w-4 h-4 text-[#C92A2A]" />
+                    <span>Meku AI Mechanic</span>
+                  </span>
+                  <ArrowRight className="w-3.5 h-3.5 opacity-70" />
+                </Link>
 
                 <Link
                   to="/customer-dashboard?tab=wishlist"
