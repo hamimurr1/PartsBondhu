@@ -22,20 +22,26 @@ export default function RegisterPage() {
   const [shopName, setShopName] = useState('');
   const [location, setLocation] = useState('Dhaka');
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    const newUser = register({
-      name,
-      email,
-      phone,
-      role: selectedRole,
-      shopName: selectedRole === 'merchant' ? shopName : undefined,
-      location
-    });
+    try {
+      const newUser = await register({
+        name,
+        email,
+        phone,
+        password,
+        role: selectedRole,
+        shopName: selectedRole === 'merchant' ? shopName : undefined,
+        location
+      });
 
-    if (selectedRole === 'merchant') navigate('/merchant-dashboard');
-    else if (selectedRole === 'individual_seller') navigate('/seller-dashboard');
-    else navigate('/customer-dashboard');
+      const targetRole = newUser?.role || selectedRole;
+      if (targetRole === 'merchant') navigate('/merchant-dashboard');
+      else if (targetRole === 'individual_seller') navigate('/seller-dashboard');
+      else navigate('/customer-dashboard');
+    } catch {
+      // toast handles validation / duplicate email message
+    }
   };
 
   return (

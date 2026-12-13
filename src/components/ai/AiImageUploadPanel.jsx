@@ -23,6 +23,7 @@ export default function AiImageUploadPanel({
     const reader = new FileReader();
     reader.onload = () => {
       onSelectFile({
+        file,
         fileName: file.name,
         fileSize: `${Math.max(1, Math.round(file.size / 1024))} KB`,
         previewUrl: reader.result,

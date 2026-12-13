@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import { apiRequest, getStoredToken, setStoredToken } from '../services/apiClient';
 
 const AuthContext = createContext();
 
@@ -55,10 +56,29 @@ const DEFAULT_USERS = {
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(() => {
     const saved = localStorage.getItem('partsbondhu_user');
-    return saved ? JSON.parse(saved) : DEFAULT_USERS.customer; // Logged in as customer by default for smooth demo
+    return saved ? JSON.parse(saved) : DEFAULT_USERS.customer;
   });
 
+  const [authSource, setAuthSource] = useState(() => (getStoredToken() ? 'jwt' : 'demo'));
   const [toastMessage, setToastMessage] = useState(null);
+
+  useEffect(() => {
+    const token = getStoredToken();
+    if (!token) return;
+    apiRequest('/auth/me')
+      .then((res) => {
+        if (res?.data?.user) {
+          setUser((prev) => ({ ...(prev || {}), ...res.data.user }));
+          setAuthSource('jwt');
+        }
+      })
+      .catch((err) => {
+        if (err.status === 401) {
+          setStoredToken(null);
+          setAuthSource('demo');
+        }
+      });
+  }, []);
 
   useEffect(() => {
     if (user) {
@@ -75,15 +95,71 @@ export const AuthProvider = ({ children }) => {
     }, 3500);
   };
 
-  const login = (role = 'customer', customData = {}) => {
+  const login = async (role = 'customer', customData = {}) => {
+    const email = (customData.email || DEFAULT_USERS[role]?.email || '').trim();
+    const password = customData.password || 'password123';
+
+    try {
+      const res = await apiRequest('/auth/login', {
+        method: 'POST',
+        body: { email, password },
+      });
+      if (res?.data?.token && res?.data?.user) {
+        setStoredToken(res.data.token);
+        const mergedUser = {
+          ...(DEFAULT_USERS[res.data.user.role] || {}),
+          ...res.data.user,
+        };
+        setUser(mergedUser);
+        setAuthSource('jwt');
+        showToast(`Signed in via JWT as ${mergedUser.name} (${mergedUser.role})`);
+        return mergedUser;
+      }
+    } catch (err) {
+      if (!err.isNetworkError) {
+        showToast(err.message || 'Invalid credentials', 'error');
+        throw err;
+      }
+    }
+
+    // Offline Demo Fallback when Express API is unreachable
     const base = DEFAULT_USERS[role] || DEFAULT_USERS.customer;
-    const loggedUser = { ...base, ...customData };
+    const loggedUser = { ...base, email: email || base.email };
     setUser(loggedUser);
-    showToast(`Signed in successfully as ${loggedUser.name} (${role})`);
+    setAuthSource('demo');
+    showToast(`Signed in (Offline Demo) as ${loggedUser.name}`);
     return loggedUser;
   };
 
-  const register = (userData) => {
+  const register = async (userData) => {
+    try {
+      const res = await apiRequest('/auth/register', {
+        method: 'POST',
+        body: {
+          name: userData.name,
+          email: userData.email,
+          phone: userData.phone,
+          password: userData.password || 'password123',
+          role: userData.role || 'customer',
+          shopName: userData.shopName,
+          location: userData.location || 'Dhaka, Bangladesh',
+        },
+      });
+      if (res?.data?.token && res?.data?.user) {
+        setStoredToken(res.data.token);
+        const created = res.data.user;
+        setUser(created);
+        setAuthSource('jwt');
+        showToast(`Account created cleanly! Welcome to PartsBondhu, ${created.name}`);
+        return created;
+      }
+    } catch (err) {
+      if (!err.isNetworkError) {
+        showToast(err.message || 'Registration failed', 'error');
+        throw err;
+      }
+    }
+
     const newUser = {
       id: `user-${Date.now()}`,
       name: userData.name || 'New Member',
@@ -97,19 +173,29 @@ export const AuthProvider = ({ children }) => {
       savedAddresses: []
     };
     setUser(newUser);
-    showToast(`Account created! Welcome to PartsBondhu, ${newUser.name}`);
+    setAuthSource('demo');
+    showToast(`Account created (Offline Demo)! Welcome, ${newUser.name}`);
     return newUser;
   };
 
-  const logout = () => {
+  const logout = async () => {
+    try {
+      await apiRequest('/auth/logout', { method: 'POST' });
+    } catch {
+      // ignore offline logout
+    }
+    setStoredToken(null);
+    setAuthSource('demo');
     setUser(null);
     showToast('You have been logged out.');
   };
 
   const switchRole = (role) => {
     if (DEFAULT_USERS[role]) {
+      setStoredToken(null);
+      setAuthSource('demo');
       setUser(DEFAULT_USERS[role]);
-      showToast(`Switched view to ${role.replace('_', ' ').toUpperCase()}`);
+      showToast(`Switched preview persona to ${role.replace('_', ' ').toUpperCase()}`);
     }
   };
 
@@ -117,6 +203,7 @@ export const AuthProvider = ({ children }) => {
     <AuthContext.Provider
       value={{
         user,
+        authSource,
         isAuthenticated: !!user,
         login,
         register,

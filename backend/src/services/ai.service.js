@@ -1,0 +1,525 @@
+import { pool } from '../config/db.js';
+import { queryProducts } from '../models/product.model.js';
+import { processUploadedPartImage } from './storage.service.js';
+import { discoverShops } from './shop.service.js';
+
+export function getAiProviderCapabilities() {
+  const visionProvider = process.env.AI_VISION_PROVIDER && process.env.AI_VISION_PROVIDER !== 'none'
+    ? process.env.AI_VISION_PROVIDER
+    : process.env.GEMINI_API_KEY
+    ? 'gemini-vision'
+    : process.env.OPENAI_API_KEY
+    ? 'openai-vision'
+    : null;
+
+  return {
+    nlu: 'partsbondhu-multilingual-nlu-v3',
+    languages: ['bn', 'en', 'banglish'],
+    databaseGrounded: true,
+    visionConfigured: Boolean(visionProvider),
+    visionProvider: visionProvider || 'awaiting-vision-api-key',
+    setupDoc: 'Set GEMINI_API_KEY or OPENAI_API_KEY and AI_VISION_PROVIDER in backend/.env to enable automated photo recognition.',
+  };
+}
+
+const EMPTY_INQUIRY = {
+  machineType: '',
+  brand: '',
+  model: '',
+  year: '',
+  partName: '',
+  partNumber: '',
+  condition: '',
+  budget: '',
+  location: '',
+};
+
+/**
+ * Extracts slots incrementally from Bangla, Banglish, or English prompts
+ */
+export function extractSlotsFromText(message = '', prev = EMPTY_INQUIRY) {
+  const q = message.toLowerCase();
+  const next = { ...EMPTY_INQUIRY, ...prev };
+
+  const brandRules = [
+    { keys: ['yamaha', 'ইয়ামাহা', 'ইয়ামাহা'], brand: 'Yamaha', machine: 'motorcycles' },
+    { keys: ['honda', 'হন্ডা', 'হোন্ডা'], brand: 'Honda', machine: 'motorcycles' },
+    { keys: ['bajaj', 'বাজাজ', 'pulsar', 'পালসার'], brand: 'Bajaj', machine: 'motorcycles' },
+    { keys: ['suzuki', 'সুজুকি', 'gixxer', 'জিক্সার'], brand: 'Suzuki', machine: 'motorcycles' },
+    { keys: ['toyota', 'টয়োটা', 'axio', 'এক্সিও', 'allion', 'premio'], brand: 'Toyota', machine: 'cars' },
+    { keys: ['sonalika', 'সোনালিকা'], brand: 'Sonalika', machine: 'tractors' },
+    { keys: ['dongfeng', 'ডংফেং'], brand: 'Dongfeng', machine: 'power_tillers' },
+    { keys: ['tata', 'টাটা'], brand: 'Tata', machine: 'commercial' },
+    { keys: ['cummins', 'কামিন্স'], brand: 'Cummins', machine: 'industrial' },
+  ];
+
+  for (const r of brandRules) {
+    if (r.keys.some((k) => q.includes(k))) {
+      next.brand = r.brand;
+      if (!next.machineType) next.machineType = r.machine;
+      break;
+    }
+  }
+
+  const modelPatterns = [
+    { regex: /\b(fz-?s\s*v[23]|fz\s*v[23]|fzs\s*v[23])\b/i, val: (m) => m[1].toUpperCase().replace(/\s+/g, ' ') },
+    { regex: /\b(r15\s*v[34]|mt-?15)\b/i, val: (m) => m[1].toUpperCase() },
+    { regex: /\b(cb\s*shine|cb\s*hornet|shine|hornet)\b/i, val: (m) => m[1].replace(/\b\w/g, (c) => c.toUpperCase()) },
+    { regex: /\b(pulsar\s*1[58]0)\b/i, val: (m) => m[1].replace(/\b\w/g, (c) => c.toUpperCase()) },
+    { regex: /\b(gixxer(\s*sf)?)\b/i, val: (m) => m[1].replace(/\b\w/g, (c) => c.toUpperCase()) },
+    { regex: /\b(axio|allion|premio|probox)\b/i, val: (m) => m[1].charAt(0).toUpperCase() + m[1].slice(1).toLowerCase() },
+    { regex: /\b(di\s*35|750|df-?1[25]|ace\s*207|6bt)\b/i, val: (m) => m[1].toUpperCase() },
+  ];
+
+  for (const mp of modelPatterns) {
+    const hit = message.match(mp.regex);
+    if (hit) {
+      next.model = mp.val(hit);
+      break;
+    }
+  }
+
+  const yearMatch = message.match(/\b(19[89]\d|20[0-2]\d)\b/);
+  if (yearMatch) next.year = yearMatch[1];
+  if (!next.model && /\bfz\b/i.test(q)) next.model = 'FZ';
+
+  const partRules = [
+    { keys: ['brake pad', 'brake', 'ব্রেক প্যাড', 'ব্রেক'], part: 'Brake Pad' },
+    { keys: ['chain sprocket', 'chain', 'sprocket', 'চেইন', 'স্প্রকেট'], part: 'Chain Sprocket Kit' },
+    { keys: ['clutch plate', 'clutch', 'klach', 'ক্লাচ'], part: 'Clutch Plate Kit' },
+    { keys: ['horn', 'হর্ন'], part: 'Electric Horn' },
+    { keys: ['oil filter', 'অয়েল ফিল্টার', 'অয়েল ফিল্টার'], part: 'Oil Filter' },
+    { keys: ['air filter', 'এয়ার ফিল্টার', 'ফিল্টার'], part: 'Air Filter' },
+    { keys: ['spark plug', 'plug', 'স্পার্ক প্লাগ', 'প্লাগ'], part: 'Spark Plug' },
+    { keys: ['hydraulic pump', 'hydraulic', 'হাইড্রোলিক পাম্প'], part: 'Hydraulic Lift Pump' },
+    { keys: ['engine head', 'cylinder head', 'ইঞ্জিন হেড', 'সিলিন্ডার হেড'], part: 'Engine Cylinder Head' },
+    { keys: ['headlight', 'হেডলাইট'], part: 'Headlight Unit' },
+    { keys: ['injection pump', 'ফুয়েল পাম্প'], part: 'Fuel Injection Pump' },
+    { keys: ['piston', 'পিস্টন'], part: 'Piston & Ring Kit' },
+    { keys: ['carburetor', 'কার্বুরেটর'], part: 'Carburetor' },
+    { keys: ['turbo', 'টার্বো'], part: 'Turbocharger' },
+    { keys: ['fuel tank', 'ট্যাংক'], part: 'Fuel Tank Shell' },
+  ];
+
+  for (const pr of partRules) {
+    if (pr.keys.some((k) => q.includes(k))) {
+      next.partName = pr.part;
+      break;
+    }
+  }
+
+  if (!next.machineType) {
+    if (q.includes('বাইক') || q.includes('মোটরসাইকেল') || /\b(bike|motorcycle)\b/i.test(q)) {
+      next.machineType = 'motorcycles';
+    } else if (q.includes('গাড়ি') || q.includes('গাড়ি') || /\b(car|sedan|microbus)\b/i.test(q)) {
+      next.machineType = 'cars';
+    }
+  }
+
+  const oemMatch = message.match(/\b([A-Z0-9]{2,6}-[A-Z0-9]{2,6}(?:-[A-Z0-9]{2,4})?)\b/i);
+  if (oemMatch && !/fz-?s/i.test(oemMatch[1]) && !/di-?35/i.test(oemMatch[1]) && !/df-?12/i.test(oemMatch[1])) {
+    next.partNumber = oemMatch[1].toUpperCase();
+  }
+
+  if (/\b(new|oem|genuine|brand\s*new|notun)\b/i.test(q) || q.includes('নতুন') || q.includes('আসল')) {
+    next.condition = 'new';
+  } else if (/\b(used|reconditioned|second\s*hand|puraton|recondition)\b/i.test(q) || q.includes('ব্যবহৃত') || q.includes('রিকন্ডিশন') || q.includes('পুরাতন')) {
+    next.condition = 'used';
+  } else if (q.includes('যেকোনো') || /\b(any|either|both)\b/i.test(q)) {
+    next.condition = 'any';
+  }
+
+  const budgetMatch = message.match(/(?:under|below|max|within|budget|moddhe|মধ্যে)\s*(?:৳|tk|bdt)?\s*(\d{3,6})/i)
+    || message.match(/(\d{3,6})\s*(?:tk|taka|bdt|টাকা)\s*(?:er\s*moddhe|মধ্যে|under|below)/i);
+  if (budgetMatch) {
+    next.budget = budgetMatch[1];
+  }
+
+  const locKeys = [
+    { key: 'bangshal', val: 'Bangshal' },
+    { key: 'বংশাল', val: 'Bangshal' },
+    { key: 'dholairkhal', val: 'Dholairkhal' },
+    { key: 'ধোলাইখাল', val: 'Dholairkhal' },
+    { key: 'mirpur', val: 'Mirpur' },
+    { key: 'মিরপুর', val: 'Mirpur' },
+    { key: 'gazipur', val: 'Gazipur' },
+    { key: 'গাজীপুর', val: 'Gazipur' },
+    { key: 'chattogram', val: 'Chattogram' },
+    { key: 'chittagong', val: 'Chattogram' },
+    { key: 'narsingdi', val: 'Narsingdi' },
+    { key: 'dhaka', val: 'Dhaka' },
+  ];
+  for (const lk of locKeys) {
+    if (q.includes(lk.key)) {
+      next.location = lk.val;
+      break;
+    }
+  }
+
+  return next;
+}
+
+async function searchMatchingRareRequests(inquiry) {
+  const keywords = [inquiry.brand, inquiry.model, inquiry.partName, inquiry.partNumber]
+    .map((s) => String(s || '').trim())
+    .filter(Boolean);
+  if (keywords.length === 0) return [];
+
+  const likes = keywords.map(() => '(part_name LIKE ? OR brand LIKE ? OR model LIKE ? OR part_number LIKE ?)');
+  const params = [];
+  for (const kw of keywords) {
+    const l = `%${kw}%`;
+    params.push(l, l, l, l);
+  }
+
+  const [rows] = await pool.query(
+    `SELECT id, brand, model, part_name AS partName, part_number AS partNumber, status
+     FROM rare_part_requests
+     WHERE ${likes.join(' OR ')}
+     ORDER BY created_at DESC LIMIT 4`,
+    params
+  );
+  return rows;
+}
+
+/**
+ * Strictly searches the live MySQL database without fabricating results or fitment.
+ */
+export async function searchDatabaseParts(inquiry) {
+  const brand = inquiry.brand || '';
+  const model = inquiry.model || '';
+  const partNumber = inquiry.partNumber || '';
+  const condition = inquiry.condition === 'new' || inquiry.condition === 'used' ? inquiry.condition : '';
+
+  const partKeywordMap = {
+    'Brake Pad': 'brake',
+    'Chain Sprocket Kit': 'sprocket',
+    'Clutch Plate Kit': 'clutch',
+    'Electric Horn': 'horn',
+    'Oil Filter': 'oil filter',
+    'Air Filter': 'air filter',
+    'Hydraulic Lift Pump': 'hydraulic',
+    'Engine Cylinder Head': 'head',
+    'Headlight Unit': 'headlight',
+    'Fuel Injection Pump': 'injection pump',
+    'Piston & Ring Kit': 'piston',
+    'Turbocharger': 'turbo',
+    'Fuel Tank Shell': 'fuel tank',
+  };
+
+  const searchTerm = partNumber || partKeywordMap[inquiry.partName] || inquiry.partName || '';
+  const normalizedModel =
+    /^fz(\s|-?s)?\s*v([23])$/i.test(model)
+      ? `V${model.match(/v([23])/i)[1]}`
+      : model === 'FZ'
+      ? 'FZ'
+      : model;
+
+  const { items } = await queryProducts({
+    brand: partNumber ? '' : brand,
+    model: partNumber ? '' : normalizedModel,
+    partNumber,
+    search: partNumber ? '' : searchTerm,
+    condition,
+    maxPrice: inquiry.budget || null,
+    limit: 6,
+  });
+
+  return items;
+}
+
+export async function handleAiChat({ message, inquiryState = {}, vehicleContext = {}, language = 'bn' }) {
+  const q = message.toLowerCase().trim();
+  const isBangla = language === 'bn';
+  const timestamp = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+  if (/^(hi|hello|hey|assalamu|salam|হ্যালো|হাই|সালাম|আসসালামু)/i.test(q) && q.split(/\s+/).length <= 6) {
+    return {
+      id: `meku-${Date.now()}`,
+      sender: 'ai',
+      isDemo: false,
+      source: 'mysql-database',
+      outcomeState: 'greeting',
+      updatedInquiry: { ...EMPTY_INQUIRY, ...inquiryState },
+      textBn: 'আসসালামু আলাইকুম! আমি মেকু (Meku)। আপনার গাড়ি বা বাইকের কোন পার্টসটি খুঁজে দিচ্ছি?',
+      textEn: "Hello! I'm Meku, your PartsBondhu mechanic. What part are you looking for today?",
+      quickReplies: isBangla
+        ? ['Yamaha FZ er brake pad lagbe.', 'আমার Toyota Axio 2015 এর brake pad লাগবে।']
+        : ['I need a clutch plate for Bajaj Pulsar 150', 'What is the difference between OEM and aftermarket parts?'],
+      recommendedProducts: [],
+      suggestedActions: [],
+      time: timestamp,
+    };
+  }
+
+  const isEducationalOemQuery =
+    (q.includes('difference') || q.includes('vs') || q.includes('aftermarket') || q.includes('পার্থক্য') || q.includes('নতুন বনাম')) ||
+    (q.includes('oem') && !q.includes('only') && !inquiryState?.partName);
+  if (isEducationalOemQuery) {
+    return {
+      id: `meku-${Date.now()}`,
+      sender: 'ai',
+      isDemo: false,
+      source: 'mysql-database',
+      outcomeState: 'speaking',
+      updatedInquiry: inquiryState,
+      textBn:
+        'মেকু পরামর্শ — **OEM বনাম আফটারমার্কেট ও রিকন্ডিশন্ড পার্টস**:\n\n• **Genuine OEM:** গাড়ির মূল কোম্পানির মাপ অনুযায়ী তৈরি। ব্রেক প্যাড, ক্লাচ প্লেট ও টাইমিং পার্টসের জন্য সবচেয়ে নিরাপদ।\n• **মানসম্মত আফটারমার্কেট:** Brembo, Denso, NGK বা Rolon ব্র্যান্ডের পার্টস সাশ্রয়ী দামে ভালো কাজ দেয়।\n• **গ্রেড-এ রিকন্ডিশন্ড:** ধোলাইখাল থেকে আসা জাপানি রিকন্ডিশন্ড হেডলাইট বা ইঞ্জিন হেড কেনার আগে অবশ্যই টেস্টিং ও ওয়ারেন্টি দেখে নেবেন।',
+      textEn:
+        'Meku Advisory — **OEM vs. Aftermarket vs. Reconditioned**:\n\n• **Genuine OEM:** Factory-spec tolerance parts (Yamaha, Toyota, Honda Genuine). Best for brakes, clutches & timing.\n• **Tier-1 Aftermarket:** Trusted brands like Brembo, Denso, NGK & Rolon offer dependable value.\n• **Grade-A Reconditioned:** Popular in Dholairkhal for headlights & cylinder heads — always verify testing & warranty.',
+      recommendedProducts: [],
+      suggestedActions: [
+        { label: isBangla ? 'নতুন OEM পার্টস দেখুন' : 'Browse Genuine OEM', to: '/marketplace?condition=new' },
+        { label: isBangla ? 'ব্যবহৃত / রিকন্ডিশন্ড দেখুন' : 'Browse Reconditioned', to: '/marketplace?condition=used' },
+      ],
+      time: timestamp,
+    };
+  }
+
+  const baseline = {
+    ...inquiryState,
+    brand: inquiryState.brand || vehicleContext.brand || '',
+    model: inquiryState.model || vehicleContext.model || '',
+    year: inquiryState.year || vehicleContext.year || '',
+  };
+  const updated = extractSlotsFromText(message, baseline);
+  const hasShopIntent =
+    q.includes('shop') || q.includes('dokan') || q.includes('kothay') || q.includes('hub') ||
+    q.includes('দোকান') || q.includes('কোথায়') || q.includes('কোথায়') || q.includes('হাব');
+  const isPureShopQuery = hasShopIntent && !updated.partName && !updated.partNumber;
+
+  if (isPureShopQuery) {
+    const shops = await discoverShops({
+      city: ['Dhaka', 'Gazipur', 'Chattogram', 'Narsingdi'].includes(updated.location) ? updated.location : '',
+      search: updated.location && !['Dhaka', 'Gazipur', 'Chattogram', 'Narsingdi'].includes(updated.location) ? updated.location : updated.brand || '',
+    });
+    const topShops = shops.slice(0, 4);
+    const shopSummaryBn = topShops.map((s) => `• **${s.name}** (${s.location}) — ${s.productsCount} পার্টস | কল: ${s.phone}`).join('\n');
+    const shopSummaryEn = topShops.map((s) => `• **${s.name}** (${s.location}) — ${s.productsCount} parts | Tel: ${s.phone}`).join('\n');
+
+    return {
+      id: `meku-${Date.now()}`,
+      sender: 'ai',
+      isDemo: false,
+      source: 'mysql-database',
+      outcomeState: topShops.length > 0 ? 'success' : 'not-found',
+      updatedInquiry: updated,
+      textBn: topShops.length > 0
+        ? `আমাদের ডাটাবেজে নিচের ভেরিফায়েড স্পেয়ার পার্টস দোকানগুলো পাওয়া গেছে:\n\n${shopSummaryBn}`
+        : 'নির্দিষ্ট এলাকায় কোনো ভেরিফায়েড দোকান পাওয়া যায়নি। সব দোকান দেখতে Find a Shop পেজ দেখুন।',
+      textEn: topShops.length > 0
+        ? `Here are verified spare-parts shops from our live PartsBondhu database:\n\n${shopSummaryEn}`
+        : 'No matching verified shops found for that area. Browse all hubs on Find a Shop.',
+      recommendedShops: topShops,
+      recommendedProducts: [],
+      suggestedActions: [{ label: isBangla ? 'দোকানগুলো দেখুন' : 'Explore All Shops', to: '/shops' }],
+      time: timestamp,
+    };
+  }
+
+  const hasSearchIntent = Boolean(updated.partName || updated.brand || updated.partNumber);
+
+  if (hasSearchIntent && !updated.partNumber) {
+    if (!updated.brand) {
+      const quickBrands =
+        updated.machineType === 'cars'
+          ? ['Toyota Axio 2015', 'Toyota Allion 2016']
+          : ['Yamaha FZ V2', 'Honda CB Shine', 'Bajaj Pulsar 150'];
+      return {
+        id: `meku-${Date.now()}`,
+        sender: 'ai',
+        isDemo: false,
+        source: 'mysql-database',
+        outcomeState: 'speaking',
+        updatedInquiry: updated,
+        textBn: `ঠিক আছে! আপনার ${updated.machineType === 'cars' ? 'গাড়ির' : 'বাইকের'} ব্র্যান্ড আর মডেলটা বলবেন? (যেমন: ${quickBrands[0]})`,
+        textEn: `Got it! Which brand and model is your ${updated.machineType === 'cars' ? 'car' : 'motorcycle'}? (For example: ${quickBrands[0]})`,
+        quickReplies: quickBrands,
+        recommendedProducts: [],
+        suggestedActions: [],
+        time: timestamp,
+      };
+    }
+
+    if ((!updated.model && !updated.year) || (updated.model === 'FZ' && !updated.year)) {
+      const subjectLabel = updated.model === 'FZ' ? `${updated.brand} FZ` : updated.brand;
+      const quickModels =
+        updated.brand.toLowerCase() === 'yamaha'
+          ? ['2022 model', 'FZ-S V2 (2018)', 'FZ-S V3']
+          : updated.brand.toLowerCase() === 'toyota'
+            ? ['Axio 2015', 'Allion 2016']
+            : ['Pulsar 150', 'CB Shine (2019)'];
+
+      return {
+        id: `meku-${Date.now()}`,
+        sender: 'ai',
+        isDemo: false,
+        source: 'mysql-database',
+        outcomeState: 'speaking',
+        updatedInquiry: updated,
+        textBn: `অবশ্যই! আপনার ${subjectLabel} কোন সালের বা কোন মডেল? (যেমন: ${quickModels[0]})`,
+        textEn: `Sure! Could you tell me the model or year of your ${subjectLabel}? (For example: ${quickModels[0]})`,
+        quickReplies: quickModels,
+        recommendedProducts: [],
+        suggestedActions: [],
+        time: timestamp,
+      };
+    }
+
+    if (!updated.condition) {
+      const targetDesc = `${updated.brand || ''} ${updated.model || ''} ${updated.year || ''}`.trim();
+      const partLabel = updated.partName || (isBangla ? 'পার্টস' : 'part');
+      return {
+        id: `meku-${Date.now()}`,
+        sender: 'ai',
+        isDemo: false,
+        source: 'mysql-database',
+        outcomeState: 'speaking',
+        updatedInquiry: updated,
+        textBn: `বুঝেছি — ${targetDesc}-এর ${partLabel}। আপনি কি নতুন (New OEM) পার্টস খুঁজছেন, নাকি ব্যবহৃত (Used/Reconditioned) হলেও চলবে?`,
+        textEn: `Understood — ${partLabel} for ${targetDesc}. Do you need a brand new OEM part, or is used/reconditioned also okay?`,
+        quickReplies: isBangla
+          ? ['নতুন পার্টস চাই', 'ব্যবহৃত / রিকন্ডিশন্ড', 'যেকোনোটি চলবে']
+          : ['New OEM Only', 'Used / Reconditioned', 'Either New or Used'],
+        recommendedProducts: [],
+        suggestedActions: [],
+        time: timestamp,
+      };
+    }
+  }
+
+  if (hasSearchIntent) {
+    const matches = await searchDatabaseParts(updated);
+    const targetDesc = `${updated.brand || ''} ${updated.model || ''} ${updated.year || ''}`.trim();
+
+    if (matches.length > 0) {
+      return {
+        id: `meku-${Date.now()}`,
+        sender: 'ai',
+        isDemo: false,
+        source: 'mysql-database',
+        outcomeState: 'success',
+        updatedInquiry: { ...EMPTY_INQUIRY, brand: updated.brand, model: updated.model, year: updated.year, machineType: updated.machineType },
+        textBn: `বুঝেছি! আমাদের PartsBondhu ডাটাবেজে আপনার **${targetDesc}**-এর জন্য **${matches.length}টি** যাচাইকৃত পার্টস পাওয়া গেছে। বিস্তারিত দেখে অর্ডার নিশ্চিত করতে পারবেন।`,
+        textEn: `Found **${matches.length}** matching listing(s) in our PartsBondhu MySQL database for **${targetDesc}**. Review verified compatibility and stock below before adding to cart.`,
+        recommendedProducts: matches.map((p) => ({
+          ...p,
+          aiFitmentNote: `Database Match for ${p.brandName || p.brand} ${p.model} (${p.condition === 'new' ? 'New OEM' : 'Grade-A Used'})`,
+        })),
+        suggestedActions: [
+          {
+            label: isBangla ? 'মার্কেটপ্লেসে আরও দেখুন' : 'View More in Marketplace',
+            to: `/marketplace?search=${encodeURIComponent(updated.brand || updated.partName || '')}`,
+          },
+        ],
+        time: timestamp,
+      };
+    }
+
+    const rareMatches = await searchMatchingRareRequests(updated);
+    return {
+      id: `meku-${Date.now()}`,
+      sender: 'ai',
+      isDemo: false,
+      source: 'mysql-database',
+      outcomeState: 'not-found',
+      updatedInquiry: { ...EMPTY_INQUIRY, brand: updated.brand, model: updated.model, year: updated.year, machineType: updated.machineType },
+      textBn: rareMatches.length > 0
+        ? `আমাদের নিয়মিত স্টকে **${targetDesc}**-এর **${updated.partName || 'এই পার্টস'}** নেই, তবে Rare Parts নেটওয়ার্কে মিল থাকা রিকোয়েস্ট (${rareMatches[0].partName}) রয়েছে। আপনি সরাসরি Rare Parts Request পাঠাতে পারেন।`
+        : `দুঃখিত, আমাদের ডাটাবেজে **${targetDesc}**-এর জন্য **${updated.partName || 'এই পার্টস'}** তালিকাভুক্ত নেই। ভুল তথ্য না দেখিয়ে পরামর্শ দেব **Rare Parts Request** ব্যবহার করতে।`,
+      textEn: rareMatches.length > 0
+        ? `No regular inventory listing matched **${updated.partName || 'part'}** for **${targetDesc}**, though ${rareMatches.length} related request(s) exist in our Rare Parts Network. Submit a Rare Parts Request for seller quotes.`
+        : `Sorry — our database currently has no verified listing for **${updated.partName || 'part'}** matching **${targetDesc}**. Rather than guessing compatibility, please submit a **Rare Parts Request**.`,
+      recommendedProducts: [],
+      matchedRareRequests: rareMatches,
+      suggestedActions: [
+        { label: isBangla ? 'বিরল পার্টস রিকোয়েস্ট পাঠান' : 'Submit Rare Parts Request', to: '/rare-parts-request' },
+        { label: isBangla ? 'ভেরিফায়েড দোকান খুঁজুন' : 'Find Verified Shops', to: '/shops' },
+      ],
+      time: timestamp,
+    };
+  }
+
+  return {
+    id: `meku-${Date.now()}`,
+    sender: 'ai',
+    isDemo: false,
+    source: 'mysql-database',
+    outcomeState: 'speaking',
+    updatedInquiry: updated,
+    textBn: 'আপনি কোন গাড়ি বা বাইকের পার্টস খুঁজছেন? যেমন: *"Yamaha FZ er brake pad lagbe"* লিখুন।',
+    textEn: 'Which car or motorcycle part are you looking for? Try *"I need a clutch plate for Bajaj Pulsar 150"*.',
+    quickReplies: isBangla
+      ? ['Yamaha FZ er brake pad lagbe.', 'আমার Toyota Axio 2015 এর brake pad লাগবে।']
+      : ['I need a clutch plate for Bajaj Pulsar 150', 'What is the difference between OEM and aftermarket parts?'],
+    recommendedProducts: [],
+    suggestedActions: [{ label: isBangla ? 'সব পার্টস দেখুন' : 'Browse Marketplace', to: '/marketplace' }],
+    time: timestamp,
+  };
+}
+
+export async function lookupCompatibility({ partId, brand, model }) {
+  const clauses = ['pc.is_verified = 1'];
+  const params = [];
+  if (partId) {
+    clauses.push('pc.product_id = ?');
+    params.push(partId);
+  }
+  if (brand) {
+    clauses.push('LOWER(pc.brand_name) LIKE ?');
+    params.push(`%${brand.toLowerCase()}%`);
+  }
+  if (model) {
+    clauses.push('LOWER(pc.model_name) LIKE ?');
+    params.push(`%${model.toLowerCase()}%`);
+  }
+
+  const [rows] = await pool.query(
+    `SELECT pc.id, pc.product_id AS productId, p.name AS productName, p.part_number AS partNumber,
+            pc.brand_name AS brand, pc.model_name AS model, pc.year_from AS yearFrom, pc.year_to AS yearTo,
+            pc.fitment_notes AS fitmentNotes, pc.is_verified AS verified
+     FROM product_compatibility pc
+     INNER JOIN products p ON p.id = pc.product_id
+     WHERE ${clauses.join(' AND ')}
+     ORDER BY pc.id ASC
+     LIMIT 30`,
+    params
+  );
+
+  return rows.map((r) => ({ ...r, verified: Boolean(r.verified) }));
+}
+
+export async function handleVisionIdentify({ file, notes = '', language = 'bn' }) {
+  const uploaded = await processUploadedPartImage(file);
+  const capabilities = getAiProviderCapabilities();
+
+  // If the user attached vehicle/part notes alongside the photo, run verified MySQL search on those notes
+  let matchedByNotes = [];
+  if (notes && notes.trim().length >= 3) {
+    const slots = extractSlotsFromText(notes, EMPTY_INQUIRY);
+    if (slots.brand || slots.partName || slots.partNumber) {
+      matchedByNotes = await searchDatabaseParts(slots);
+    }
+  }
+
+  return {
+    isDemo: !capabilities.visionConfigured,
+    isVisionLive: capabilities.visionConfigured,
+    visionProvider: capabilities.visionProvider,
+    upload: uploaded,
+    outcomeState: matchedByNotes.length > 0 ? 'success' : 'speaking',
+    textBn: matchedByNotes.length > 0
+      ? `ছবিটি আপলোড হয়েছে এবং আপনার নোট অনুযায়ী MySQL ডাটাবেজে **${matchedByNotes.length}টি** সম্ভাব্য পার্টস পাওয়া গেছে। (নোট: স্বয়ংক্রিয় ML ভিশন মডেল যুক্ত করতে ${capabilities.setupDoc})`
+      : 'ছবিটি সার্ভারে নিরাপদে আপলোড হয়েছে। লাইভ কম্পিউটার ভিশন API কী যুক্ত করার আগে ছবি থেকে সরাসরি পার্ট শনাক্ত করা হয় না—অনুগ্রহ করে গাড়ির মডেল বা পার্ট নম্বর লিখুন বা Rare Parts Request পাঠান।',
+    textEn: matchedByNotes.length > 0
+      ? `Photo uploaded securely. Based on your notes, ${matchedByNotes.length} verified listing(s) matched in our MySQL catalog. (Automated visual recognition requires ${capabilities.visionProvider}.)`
+      : 'Photo uploaded securely to backend storage. Automated ML vision recognition awaits a server-side vision API key — please include your vehicle model or OEM part number, or use Rare Parts Request.',
+    recommendedProducts: matchedByNotes.map((p) => ({
+      ...p,
+      aiFitmentNote: `Matched from photo notes (${p.brandName || p.brand} ${p.model})`,
+    })),
+    suggestedActions: [
+      { label: language === 'bn' ? 'বিরল পার্টস রিকোয়েস্ট পাঠান' : 'Submit Photo to Rare Parts Network', to: '/rare-parts-request' },
+    ],
+  };
+}

@@ -1,29 +1,60 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { 
-  Search, Heart, ShoppingBag, Menu, X, ChevronDown, 
-  Store, ShieldCheck, Sparkles, LogOut, Package, 
-  MapPin, Globe, UserCheck, ArrowRight, User
+import {
+  Search, Heart, ShoppingBag, Menu, X, ChevronDown,
+  Store, ShieldCheck, Sparkles, LogOut, Package,
+  MapPin, Globe, UserCheck, ArrowRight, User, Bell, CheckCheck
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Logo from '../common/Logo';
 import { useAuth } from '../../context/AuthContext';
 import { useMarketplace } from '../../context/MarketplaceContext';
+import { marketplaceApi } from '../../services/marketplaceApi';
 
 export default function Navbar() {
   const [isScrolled, setIsScrolled] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const [isRoleMenuOpen, setIsRoleMenuOpen] = useState(false);
+  const [isNotifOpen, setIsNotifOpen] = useState(false);
+  const [notifications, setNotifications] = useState([]);
+  const [unreadCount, setUnreadCount] = useState(0);
   const [navSearch, setNavSearch] = useState('');
 
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  const { user, isAuthenticated, logout, switchRole } = useAuth();
+  const { user, isAuthenticated, authSource, logout, switchRole } = useAuth();
   const { cartCount, wishlist, language, toggleLanguage, setIsAiOpen } = useMarketplace();
 
   const userMenuRef = useRef(null);
   const roleMenuRef = useRef(null);
+  const notifMenuRef = useRef(null);
+
+  useEffect(() => {
+    if (!isAuthenticated || authSource !== 'api') {
+      setNotifications([]);
+      setUnreadCount(0);
+      return;
+    }
+    let mounted = true;
+    const loadNotifs = () => {
+      marketplaceApi
+        .getNotifications({ limit: 10 })
+        .then((res) => {
+          if (mounted && res?.data) {
+            setNotifications(res.data.notifications || []);
+            setUnreadCount(Number(res.data.unreadCount || 0));
+          }
+        })
+        .catch(() => {});
+    };
+    loadNotifs();
+    const timer = setInterval(loadNotifs, 25000);
+    return () => {
+      mounted = false;
+      clearInterval(timer);
+    };
+  }, [isAuthenticated, authSource, pathname]);
 
   useEffect(() => {
     const handleScroll = () => {
@@ -38,6 +69,7 @@ export default function Navbar() {
     setIsMobileMenuOpen(false);
     setIsUserMenuOpen(false);
     setIsRoleMenuOpen(false);
+    setIsNotifOpen(false);
   }, [pathname]);
 
   useEffect(() => {
@@ -47,6 +79,9 @@ export default function Navbar() {
       }
       if (roleMenuRef.current && !roleMenuRef.current.contains(e.target)) {
         setIsRoleMenuOpen(false);
+      }
+      if (notifMenuRef.current && !notifMenuRef.current.contains(e.target)) {
+        setIsNotifOpen(false);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
@@ -280,6 +315,91 @@ export default function Navbar() {
                   <span className="font-heading tracking-wide">AI Search</span>
                 </Link>
               </motion.div>
+
+              {/* 2.5 Notifications Bell */}
+              {isAuthenticated && (
+                <div className="relative" ref={notifMenuRef}>
+                  <button
+                    type="button"
+                    onClick={() => setIsNotifOpen(!isNotifOpen)}
+                    className="h-9 w-9 rounded-xl flex items-center justify-center text-[#F3F5F8] hover:text-[#C92A2A] bg-[#252D3A]/50 hover:bg-[#252D3A] border border-[#AEBBCB]/30 hover:border-[#C92A2A]/50 relative transition-all duration-200 ease-out shrink-0"
+                    title="Notifications"
+                  >
+                    <Bell className="w-4 h-4" />
+                    {unreadCount > 0 && (
+                      <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-[#C92A2A] text-white text-[10px] font-mono font-bold flex items-center justify-center shadow-sm">
+                        {unreadCount > 9 ? '9+' : unreadCount}
+                      </span>
+                    )}
+                  </button>
+
+                  <AnimatePresence>
+                    {isNotifOpen && (
+                      <motion.div
+                        initial={{ opacity: 0, y: 6, scale: 0.96 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        exit={{ opacity: 0, y: 6, scale: 0.96 }}
+                        transition={{ duration: 0.15 }}
+                        className="absolute right-0 mt-2 w-80 rounded-2xl bg-[#14213D] border border-[#AEBBCB]/25 shadow-2xl z-50 overflow-hidden text-xs"
+                      >
+                        <div className="px-4 py-2.5 border-b border-[#252D3A] flex items-center justify-between">
+                          <span className="font-bold text-white">Notifications ({unreadCount})</span>
+                          {unreadCount > 0 && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const res = await marketplaceApi.markAllNotificationsRead();
+                                if (res?.data) {
+                                  setNotifications(res.data.notifications || []);
+                                  setUnreadCount(0);
+                                }
+                              }}
+                              className="text-[11px] text-[#AEBBCB] hover:text-white flex items-center gap-1"
+                            >
+                              <CheckCheck className="w-3.5 h-3.5" />
+                              <span>Mark all read</span>
+                            </button>
+                          )}
+                        </div>
+                        <div className="max-h-72 overflow-y-auto divide-y divide-[#252D3A]">
+                          {notifications.length > 0 ? (
+                            notifications.map((n) => (
+                              <button
+                                key={n.id}
+                                type="button"
+                                onClick={async () => {
+                                  if (!n.isRead) {
+                                    const res = await marketplaceApi.markNotificationRead(n.id);
+                                    if (res?.data) {
+                                      setNotifications(res.data.notifications || []);
+                                      setUnreadCount(Number(res.data.unreadCount || 0));
+                                    }
+                                  }
+                                  setIsNotifOpen(false);
+                                  if (n.linkUrl) navigate(n.linkUrl);
+                                }}
+                                className={`w-full text-left px-4 py-3 hover:bg-[#1E2B48] transition-colors ${
+                                  n.isRead ? 'opacity-70' : 'bg-[#1B2A4A]/60'
+                                }`}
+                              >
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="font-bold text-white truncate">{n.title}</span>
+                                  {!n.isRead && <span className="w-2 h-2 rounded-full bg-[#C92A2A] shrink-0" />}
+                                </div>
+                                <p className="text-[11px] text-[#AEBBCB] mt-0.5 line-clamp-2">{n.message}</p>
+                              </button>
+                            ))
+                          ) : (
+                            <div className="px-4 py-6 text-center text-[#AEBBCB]">
+                              {authSource === 'api' ? 'No notifications yet.' : 'Sign in with a live account to sync notifications.'}
+                            </div>
+                          )}
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+              )}
 
               {/* 3. Wishlist (Minimal Icon Button) */}
               <motion.div whileHover={{ y: -1, scale: 1.02 }} whileTap={{ scale: 0.96 }}>

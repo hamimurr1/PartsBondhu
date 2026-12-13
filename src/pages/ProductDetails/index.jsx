@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
@@ -10,12 +10,13 @@ import Breadcrumbs from '../../components/common/Breadcrumbs';
 import ProductCard from '../../components/products/ProductCard';
 import { useMarketplace } from '../../context/MarketplaceContext';
 import { useAuth } from '../../context/AuthContext';
+import { marketplaceApi } from '../../services/marketplaceApi';
 
 export default function ProductDetailsPage() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { products, addToCart, toggleWishlist, isWishlisted, formatPrice, language } = useMarketplace();
-  const { showToast } = useAuth();
+  const { products, addToCart, toggleWishlist, isWishlisted, formatPrice, language, refreshCatalog } = useMarketplace();
+  const { showToast, isLoggedIn, authSource } = useAuth();
 
   // Find product
   const product = products.find((p) => p.id === id) || products[0];
@@ -23,6 +24,53 @@ export default function ProductDetailsPage() {
   const [isImageModalOpen, setIsImageModalOpen] = useState(false);
   const [quantity, setQuantity] = useState(1);
   const [activeTab, setActiveTab] = useState('description'); // 'description' | 'specs' | 'compatibility' | 'reviews'
+
+  const [reviewsData, setReviewsData] = useState({
+    averageRating: product?.rating || 4.8,
+    totalReviews: product?.reviewsCount || 1,
+    canReview: false,
+    eligibleOrderId: null,
+    reviews: [],
+  });
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewComment, setReviewComment] = useState('');
+  const [reviewSubmitting, setReviewSubmitting] = useState(false);
+
+  const loadReviews = useCallback(async () => {
+    if (!product?.id) return;
+    try {
+      const res = await marketplaceApi.getProductReviews(product.id);
+      if (res?.data) {
+        setReviewsData(res.data);
+      }
+    } catch {
+      // keep product summary fallback when backend offline
+    }
+  }, [product?.id]);
+
+  useEffect(() => {
+    loadReviews();
+  }, [loadReviews, isLoggedIn]);
+
+  const handleReviewSubmit = async (e) => {
+    e.preventDefault();
+    if (!reviewComment.trim()) return;
+    setReviewSubmitting(true);
+    try {
+      await marketplaceApi.createProductReview(product.id, {
+        orderId: reviewsData.eligibleOrderId,
+        rating: reviewRating,
+        comment: reviewComment.trim(),
+      });
+      setReviewComment('');
+      showToast('Verified buyer review published!');
+      await Promise.all([loadReviews(), refreshCatalog()]);
+    } catch (err) {
+      showToast(err.message || 'Unable to submit review.', 'error');
+    } finally {
+      setReviewSubmitting(false);
+    }
+  };
 
   const wishlisted = isWishlisted(product.id);
   const isUsed = product.condition === 'used';
@@ -404,40 +452,102 @@ export default function ProductDetailsPage() {
               <div className="space-y-6 max-w-3xl">
                 <div className="flex items-center gap-4 p-4 rounded-2xl bg-slate-50 border border-slate-200">
                   <div className="text-center pr-6 border-r border-slate-200">
-                    <span className="font-heading font-black text-4xl text-navy-950">{product.rating}</span>
-                    <div className="flex text-amber-500 mt-1">
+                    <span className="font-heading font-black text-4xl text-navy-950">
+                      {reviewsData.averageRating || product.rating}
+                    </span>
+                    <div className="flex text-amber-500 mt-1 justify-center">
                       {Array.from({ length: 5 }).map((_, i) => (
-                        <Star key={i} className="w-3.5 h-3.5 fill-current" />
+                        <Star
+                          key={i}
+                          className={`w-3.5 h-3.5 ${
+                            i < Math.round(reviewsData.averageRating || product.rating) ? 'fill-current' : 'text-slate-300'
+                          }`}
+                        />
                       ))}
                     </div>
-                    <span className="text-[10px] text-slate-400 mt-0.5 block">out of 5.0</span>
+                    <span className="text-[10px] text-slate-400 mt-0.5 block">
+                      {reviewsData.totalReviews || reviewsData.reviews.length || product.reviewsCount || 0} verified review(s)
+                    </span>
                   </div>
                   <div>
-                    <h4 className="font-bold text-sm text-slate-900">Verified Workshop Rating</h4>
+                    <h4 className="font-bold text-sm text-slate-900">Verified Workshop & Buyer Rating</h4>
                     <p className="text-xs text-slate-500 mt-0.5">
-                      100% of reviews are from customers who completed orders with tracking.
+                      Only customers who completed or confirmed an order for this spare part can publish a review.
                     </p>
                   </div>
                 </div>
 
-                <div className="space-y-4">
-                  <div className="p-4 rounded-xl border border-slate-200 space-y-2">
+                {authSource === 'api' && reviewsData.canReview && (
+                  <form onSubmit={handleReviewSubmit} className="p-4 rounded-2xl border border-emerald-200 bg-emerald-50/40 space-y-3">
                     <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <span className="font-bold text-xs text-slate-900">Farhan Kabir (Garage Owner)</span>
-                        <span className="text-[10px] px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-semibold">Verified Buyer</span>
+                      <span className="text-xs font-bold text-emerald-900">
+                        Write a Verified Purchase Review (Order #{reviewsData.eligibleOrderId})
+                      </span>
+                      <div className="flex items-center gap-1">
+                        {[1, 2, 3, 4, 5].map((star) => (
+                          <button
+                            key={star}
+                            type="button"
+                            onClick={() => setReviewRating(star)}
+                            className="p-0.5"
+                          >
+                            <Star
+                              className={`w-4 h-4 ${
+                                star <= reviewRating ? 'text-amber-500 fill-current' : 'text-slate-300'
+                              }`}
+                            />
+                          </button>
+                        ))}
                       </div>
-                      <span className="text-xs text-slate-400">3 days ago</span>
                     </div>
-                    <div className="flex text-amber-400">
-                      {Array.from({ length: 5 }).map((_, i) => (
-                        <Star key={i} className="w-3 h-3 fill-current" />
-                      ))}
+                    <textarea
+                      rows={2}
+                      required
+                      value={reviewComment}
+                      onChange={(e) => setReviewComment(e.target.value)}
+                      placeholder="Share fitment accuracy, packaging quality, and vehicle performance..."
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white focus:outline-none focus:border-brand-orange"
+                    />
+                    <button
+                      type="submit"
+                      disabled={reviewSubmitting}
+                      className="px-4 py-2 rounded-xl bg-navy-900 hover:bg-navy-800 text-white text-xs font-bold disabled:opacity-50"
+                    >
+                      {reviewSubmitting ? 'Submitting...' : 'Submit Verified Review'}
+                    </button>
+                  </form>
+                )}
+
+                <div className="space-y-4">
+                  {reviewsData.reviews.length > 0 ? (
+                    reviewsData.reviews.map((rev) => (
+                      <div key={rev.id} className="p-4 rounded-xl border border-slate-200 space-y-2">
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-2">
+                            <span className="font-bold text-xs text-slate-900">{rev.authorName}</span>
+                            {rev.isVerifiedPurchase && (
+                              <span className="text-[10px] px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-semibold">
+                                Verified Buyer
+                              </span>
+                            )}
+                          </div>
+                          <span className="text-xs text-slate-400">
+                            {rev.createdAt ? new Date(rev.createdAt).toLocaleDateString() : 'Recent'}
+                          </span>
+                        </div>
+                        <div className="flex text-amber-400">
+                          {Array.from({ length: rev.rating || 5 }).map((_, i) => (
+                            <Star key={i} className="w-3 h-3 fill-current" />
+                          ))}
+                        </div>
+                        <p className="text-xs text-slate-600">{rev.comment}</p>
+                      </div>
+                    ))
+                  ) : (
+                    <div className="p-4 rounded-xl border border-slate-200 text-xs text-slate-500">
+                      No verified buyer reviews published yet for this part. Purchase this part to leave the first verified fitment review.
                     </div>
-                    <p className="text-xs text-slate-600">
-                      Exact genuine part received in pristine packaging. Fixed the customer's vehicle same afternoon. Fast delivery from Bangshal shop.
-                    </p>
-                  </div>
+                  )}
                 </div>
               </div>
             )}

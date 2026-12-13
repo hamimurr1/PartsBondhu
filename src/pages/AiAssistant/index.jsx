@@ -22,6 +22,7 @@ import {
   stopMekuSpeech,
   isSpeechSynthesisSupported,
   getAvailableVoiceReport,
+  fetchBackendVoiceMetadata,
   VOICE_PROVIDER_CONFIG,
 } from '../../services/aiAssistantService';
 
@@ -92,7 +93,7 @@ function FormattedMessageBody({ text }) {
 
 export default function AiAssistantPage() {
   const [searchParams] = useSearchParams();
-  const { products } = useMarketplace();
+  const { products, catalogSource } = useMarketplace();
 
   // Default language for Meku is Bangla ('bn') per Part 2 requirement
   const [mekuLang, setMekuLang] = useState('bn');
@@ -146,10 +147,11 @@ export default function AiAssistantPage() {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }, [activeSession?.messages?.length, isThinking]);
 
-  // Inspect installed Web Speech API voices (handles Chromium async voice loading)
+  // Inspect installed Web Speech API voices + live backend edge-neural male voices
   useEffect(() => {
     const updateVoices = () => setVoiceReport(getAvailableVoiceReport());
     updateVoices();
+    fetchBackendVoiceMetadata().then((report) => setVoiceReport(report));
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       window.speechSynthesis.addEventListener?.('voiceschanged', updateVoices);
       return () => window.speechSynthesis.removeEventListener?.('voiceschanged', updateVoices);
@@ -352,7 +354,7 @@ export default function AiAssistantPage() {
     }));
     setIsThinking(false);
 
-    const isBn = mekuLang === 'bn' || /[\u0980-\u09FF]/.test(raw);
+    const isBn = mekuLang === 'bn';
     triggerSpeechAndOutcome(reply, isBn);
   };
 
@@ -378,6 +380,7 @@ export default function AiAssistantPage() {
     }));
 
     const imgFile = uploadedImage.fileName;
+    const rawFileObj = uploadedImage.file || null;
     const notesSnap = imageNotes;
 
     setUploadedImage(null);
@@ -387,6 +390,7 @@ export default function AiAssistantPage() {
     setMekuState('searching');
 
     const reply = await identifyPartFromImage({
+      file: rawFileObj,
       fileName: imgFile,
       notes: notesSnap,
       language: mekuLang,
@@ -501,12 +505,16 @@ export default function AiAssistantPage() {
               <span className="font-bold text-[#C92A2A] uppercase tracking-wider">
                 {mekuLang === 'bn' ? 'মেকু বলছে' : 'Meku Says'} {isAudioSpeaking ? '• Audio Active' : ''}
               </span>
-              <span className="text-[#5A667A] truncate max-w-[190px]" title={voiceReport.banglaVoiceId || voiceReport.englishVoiceId || VOICE_PROVIDER_CONFIG.recommendedBanglaVoiceId}>
+              <span className="text-[#5A667A] truncate max-w-[215px]" title={voiceReport.banglaVoiceId || voiceReport.englishVoiceId || VOICE_PROVIDER_CONFIG.recommendedBanglaVoiceId}>
                 {!speechEnabled
                   ? 'Audio Muted • Text Mode'
                   : mekuLang === 'bn'
-                    ? (voiceReport.isGenuineBdBangla ? `bn-BD: ${voiceReport.banglaVoiceId}` : 'No bn-BD OS Voice (Text Ready)')
-                    : (voiceReport.englishVoiceId ? `${voiceReport.englishLang}: ${voiceReport.englishVoiceId}` : 'Text Mode')}
+                    ? (voiceReport.isGenuineBdBangla
+                        ? `bn-BD: ${voiceReport.banglaVoiceId} (${voiceReport.banglaGender || 'Male'})`
+                        : 'No bn-BD OS Voice (Text Ready)')
+                    : (voiceReport.englishVoiceId
+                        ? `${voiceReport.englishLang}: ${voiceReport.englishVoiceId} (${voiceReport.englishGender || 'Male'})`
+                        : 'Text Mode')}
               </span>
             </div>
 
@@ -528,7 +536,9 @@ export default function AiAssistantPage() {
                 <Car className="w-3.5 h-3.5 text-[#C92A2A]" />
                 <span>{mekuLang === 'bn' ? 'সংগ্রহীত গাড়ির তথ্য' : 'ACTIVE VEHICLE INQUIRY'}</span>
               </span>
-              <span className="text-[#C5A46D]">DEMO CATALOG</span>
+              <span className="text-[#C5A46D]">
+                {catalogSource === 'mysql-database' ? 'MYSQL DATABASE' : 'DEMO CATALOG'}
+              </span>
             </div>
 
             <div className="grid grid-cols-2 gap-1.5 text-[11px]">
@@ -566,7 +576,7 @@ export default function AiAssistantPage() {
                 {mekuLang === 'bn' ? 'মেকু — আপনার AI মেকানিক' : 'Meku — Your Friendly AI Mechanic'}
               </h1>
               <span className="px-2 py-0.5 rounded bg-[#C92A2A]/20 border border-[#C92A2A]/50 text-[#F3F5F8] text-[10px] font-mono font-bold uppercase">
-                Frontend Demo
+                {catalogSource === 'mysql-database' ? 'Live MySQL API' : 'Frontend Demo'}
               </span>
             </div>
 

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { 
   ShieldCheck, MapPin, Phone, Star, Clock, 
@@ -8,30 +8,48 @@ import Breadcrumbs from '../../components/common/Breadcrumbs';
 import ProductCard from '../../components/products/ProductCard';
 import { SHOPS } from '../../data/mockData';
 import { useMarketplace } from '../../context/MarketplaceContext';
+import { marketplaceApi } from '../../services/marketplaceApi';
 
 export default function ShopDetailPage() {
   const { shopId } = useParams();
-  const { products, language } = useMarketplace();
+  const { products, shops } = useMarketplace();
 
-  const shop = SHOPS.find((s) => s.id === shopId) || SHOPS[0];
+  const fallbackShop = shops.find((s) => s.id === shopId) || SHOPS.find((s) => s.id === shopId) || SHOPS[0];
+  const [liveShop, setLiveShop] = useState(fallbackShop);
+  const [liveProducts, setLiveProducts] = useState(null);
   const [shopSearch, setShopSearch] = useState('');
   const [selectedCondition, setSelectedCondition] = useState('');
 
-  // Products belonging to this shop
-  const shopProducts = products.filter((p) => {
-    // If product has matching seller.id or fallback
-    const matchesShop = p.seller?.id === shop.id || (shop.id === 'shop-1' && p.seller?.location?.includes('Bangshal'));
-    if (!matchesShop) return false;
+  useEffect(() => {
+    marketplaceApi
+      .getShopDetail(shopId, { search: shopSearch, condition: selectedCondition })
+      .then((res) => {
+        if (res?.success && res.data?.shop) {
+          setLiveShop(res.data.shop);
+          setLiveProducts(res.data.products || []);
+        }
+      })
+      .catch(() => {
+        setLiveProducts(null);
+      });
+  }, [shopId, shopSearch, selectedCondition]);
 
-    if (shopSearch) {
-      const q = shopSearch.toLowerCase();
-      if (!p.name.toLowerCase().includes(q) && !p.partNumber.toLowerCase().includes(q)) return false;
-    }
+  const shop = liveShop || fallbackShop;
 
-    if (selectedCondition && p.condition !== selectedCondition) return false;
-
-    return true;
-  });
+  // Products belonging to this shop (DB first, local filter fallback)
+  const shopProducts =
+    liveProducts !== null
+      ? liveProducts
+      : products.filter((p) => {
+          const matchesShop = p.seller?.id === shop.id || (shop.id === 'shop-1' && p.seller?.location?.includes('Bangshal'));
+          if (!matchesShop) return false;
+          if (shopSearch) {
+            const q = shopSearch.toLowerCase();
+            if (!p.name.toLowerCase().includes(q) && !p.partNumber.toLowerCase().includes(q)) return false;
+          }
+          if (selectedCondition && p.condition !== selectedCondition) return false;
+          return true;
+        });
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">

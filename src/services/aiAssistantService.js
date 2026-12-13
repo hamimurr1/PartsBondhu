@@ -16,25 +16,29 @@
  *   - Requires explicit user confirmation before adding items to cart or checking out.
  */
 
+import { API_BASE_URL, apiRequest } from './apiClient.js';
+
 export const VOICE_PROVIDER_CONFIG = {
-  configuredProvider: (typeof import.meta !== 'undefined' && import.meta.env?.VITE_TTS_PROVIDER) || 'web-speech-api',
-  backendTtsEndpoint: (typeof import.meta !== 'undefined' && import.meta.env?.VITE_TTS_ENDPOINT) || '',
+  configuredProvider: (typeof import.meta !== 'undefined' && import.meta.env?.VITE_TTS_PROVIDER) || 'edge-neural',
+  backendTtsEndpoint:
+    (typeof import.meta !== 'undefined' && import.meta.env?.VITE_TTS_ENDPOINT) ||
+    `${API_BASE_URL}/ai/tts`,
   recommendedBanglaVoiceId: (typeof import.meta !== 'undefined' && import.meta.env?.VITE_TTS_BANGLA_VOICE) || 'bn-BD-PradeepNeural',
   recommendedEnglishVoiceId: (typeof import.meta !== 'undefined' && import.meta.env?.VITE_TTS_ENGLISH_VOICE) || 'en-IN-PrabhatNeural',
 };
 
 export const AI_BACKEND_CAPABILITIES = [
-  { id: 'chat', label: 'Meku Multi-Turn Conversational Flow', status: 'Demo State Machine', endpoint: '/api/v1/ai/chat' },
-  { id: 'search', label: 'Spare Parts Catalog Search', status: 'Demo Catalog Only', endpoint: '/api/v1/inventory' },
+  { id: 'chat', label: 'Meku Multi-Turn Conversational Flow', status: 'Live Express + MySQL', endpoint: '/api/v1/ai/chat' },
+  { id: 'search', label: 'Spare Parts Catalog Search', status: 'MySQL Database Connected', endpoint: '/api/v1/ai/parts-search' },
   {
     id: 'tts',
-    label: 'Meku Voice Output (bn-BD / en)',
-    status: VOICE_PROVIDER_CONFIG.backendTtsEndpoint ? `Configured: ${VOICE_PROVIDER_CONFIG.configuredProvider}` : 'Browser Web Speech + Env Hook',
-    endpoint: VOICE_PROVIDER_CONFIG.backendTtsEndpoint || 'Web Speech API / Azure Neural Proxy',
+    label: 'Meku Male Voice Output (bn-BD / en)',
+    status: `Neural Male (${VOICE_PROVIDER_CONFIG.recommendedBanglaVoiceId} / ${VOICE_PROVIDER_CONFIG.recommendedEnglishVoiceId})`,
+    endpoint: VOICE_PROVIDER_CONFIG.backendTtsEndpoint,
   },
   { id: 'voice', label: 'Bangla / English Voice Input (ASR)', status: 'Web Speech + Demo Fallback', endpoint: '/api/v1/ai/speech-to-text' },
-  { id: 'vision', label: 'Image Part Identification', status: 'UI Flow Ready (Demo)', endpoint: '/api/v1/ai/vision-identify' },
-  { id: 'fitment', label: 'Chassis / VIN Fitment Check', status: 'Awaiting Backend API', endpoint: '/api/v1/ai/compatibility' },
+  { id: 'vision', label: 'Image Part Identification', status: 'Upload Ready (Awaiting ML)', endpoint: '/api/v1/ai/vision-identify' },
+  { id: 'fitment', label: 'Vehicle Compatibility Check', status: 'MySQL Fitment Table Active', endpoint: '/api/v1/ai/compatibility' },
 ];
 
 export const AI_SUGGESTED_PROMPTS = [
@@ -87,24 +91,66 @@ export function isSpeechSynthesisSupported() {
 }
 
 let activeAudioElement = null;
+let cachedBackendVoices = null;
 
 /**
- * Inspects actual browser Web Speech voices and identifies whether genuine bn-BD (Bangladesh)
- * and South Asian / Bangladeshi English voices are installed on the user's device.
- * Never spoofs Kolkata (bn-IN) as a Bangladesh voice.
+ * Scores Web Speech fallback voices strongly toward natural MALE speakers
+ * so English never selects Zira, Heera, or Google Female defaults.
+ */
+function scoreMaleVoice(voice) {
+  const name = (voice?.name || '').toLowerCase();
+  const lang = (voice?.lang || '').toLowerCase();
+  let score = 0;
+
+  if (/pradeep|prabhat|david|mark|guy|andrew|brian|ryan|george|daniel|ravi|hemant|arjun|male/.test(name)) {
+    score += 25;
+  }
+  if (/natural|online/.test(name)) {
+    score += 8;
+  }
+  if (/nabanita|heera|zira|jenny|aria|samantha|victoria|susan|hazel|sonia|libby|neerja|female|google us english/.test(name)) {
+    score -= 35;
+  }
+
+  if (/^bn[-_]bd$/i.test(lang)) score += 30;
+  else if (/^en[-_]bd$/i.test(lang)) score += 20;
+  else if (/^en[-_]in$/i.test(lang)) score += 14;
+  else if (/^en[-_]gb$/i.test(lang)) score += 8;
+
+  return score;
+}
+
+export async function fetchBackendVoiceMetadata() {
+  try {
+    const res = await apiRequest('/ai/tts/voices', { timeoutMs: 2500 });
+    if (res?.success && res?.data) {
+      cachedBackendVoices = res.data;
+      return getAvailableVoiceReport();
+    }
+  } catch {
+    cachedBackendVoices = null;
+  }
+  return getAvailableVoiceReport();
+}
+
+/**
+ * Inspects active TTS voices (Backend Edge Neural Male first, Web Speech male fallback cleanly scored).
+ * Never spoofs Kolkata (bn-IN) or silently swaps Bangla -> English.
  */
 export function getAvailableVoiceReport() {
-  if (VOICE_PROVIDER_CONFIG.backendTtsEndpoint) {
+  if (cachedBackendVoices) {
     return {
-      provider: VOICE_PROVIDER_CONFIG.configuredProvider,
-      banglaVoiceId: VOICE_PROVIDER_CONFIG.recommendedBanglaVoiceId,
-      banglaLang: 'bn-BD',
+      provider: cachedBackendVoices.provider || 'edge-neural',
+      banglaVoiceId: cachedBackendVoices.bangla?.voiceId || VOICE_PROVIDER_CONFIG.recommendedBanglaVoiceId,
+      banglaLang: cachedBackendVoices.bangla?.locale || 'bn-BD',
+      banglaGender: 'Male',
       isGenuineBdBangla: true,
-      englishVoiceId: VOICE_PROVIDER_CONFIG.recommendedEnglishVoiceId,
-      englishLang: 'en-IN',
+      englishVoiceId: cachedBackendVoices.english?.voiceId || VOICE_PROVIDER_CONFIG.recommendedEnglishVoiceId,
+      englishLang: cachedBackendVoices.english?.locale || 'en-IN',
+      englishGender: 'Male',
       isBangladeshiEnglishAccent: false,
       hasAnyKolkataBnInFallback: false,
-      totalVoices: 1,
+      totalVoices: 2,
     };
   }
 
@@ -113,9 +159,11 @@ export function getAvailableVoiceReport() {
       provider: 'none',
       banglaVoiceId: null,
       banglaLang: null,
+      banglaGender: null,
       isGenuineBdBangla: false,
       englishVoiceId: null,
       englishLang: null,
+      englishGender: null,
       isBangladeshiEnglishAccent: false,
       hasAnyKolkataBnInFallback: false,
       totalVoices: 0,
@@ -124,30 +172,29 @@ export function getAvailableVoiceReport() {
 
   const voices = window.speechSynthesis.getVoices() || [];
 
-  // Strictly match Bangladesh locale (bn-BD / bn_BD), prioritizing male/Pradeep first
-  const bdBanglaVoices = voices.filter((v) => /^bn[-_]bd$/i.test(v.lang || ''));
-  const preferredBdVoice =
-    bdBanglaVoices.find((v) => /pradeep|male|natural/i.test(v.name || '')) || bdBanglaVoices[0] || null;
-
+  const bdBanglaVoices = voices
+    .filter((v) => /^bn[-_]bd$/i.test(v.lang || ''))
+    .sort((a, b) => scoreMaleVoice(b) - scoreMaleVoice(a));
+  const preferredBdVoice = bdBanglaVoices[0] || null;
   const kolkataVoice = voices.find((v) => /^bn[-_]in$/i.test(v.lang || '')) || null;
 
-  // Match English voices with preference hierarchy: en-BD -> en-IN (South Asian cadence) -> en-GB -> en-US
-  const enBd = voices.find((v) => /^en[-_]bd$/i.test(v.lang || ''));
-  const enIn = voices.find((v) => /^en[-_]in$/i.test(v.lang || ''));
-  const enGb = voices.find((v) => /^en[-_]gb$/i.test(v.lang || ''));
-  const enAny = voices.find((v) => /^en[-_]/i.test(v.lang || ''));
-  const chosenEn = enBd || enIn || enGb || enAny || null;
+  const englishVoices = voices
+    .filter((v) => /^en[-_]/i.test(v.lang || ''))
+    .sort((a, b) => scoreMaleVoice(b) - scoreMaleVoice(a));
+  const chosenEn = englishVoices[0] || null;
 
   return {
     provider: 'web-speech-api',
     banglaVoiceId: preferredBdVoice ? preferredBdVoice.name : null,
     banglaLang: preferredBdVoice ? preferredBdVoice.lang : null,
+    banglaGender: preferredBdVoice ? (scoreMaleVoice(preferredBdVoice) >= 20 ? 'Male' : 'Unknown') : null,
     isGenuineBdBangla: Boolean(preferredBdVoice),
     fallbackKolkataVoiceId: kolkataVoice ? kolkataVoice.name : null,
     hasAnyKolkataBnInFallback: Boolean(kolkataVoice),
     englishVoiceId: chosenEn ? chosenEn.name : null,
     englishLang: chosenEn ? chosenEn.lang : null,
-    isBangladeshiEnglishAccent: Boolean(enBd),
+    englishGender: chosenEn && scoreMaleVoice(chosenEn) > 0 ? 'Male' : 'Default',
+    isBangladeshiEnglishAccent: Boolean(chosenEn && /^en[-_]bd$/i.test(chosenEn.lang || '')),
     totalVoices: voices.length,
   };
 }
@@ -178,65 +225,7 @@ export function cleanTextForSpeech(raw = '') {
     .trim();
 }
 
-export function speakWithMeku({ text, isBangla = true, onStart, onEnd }) {
-  const spoken = cleanTextForSpeech(text);
-  if (!spoken) {
-    onEnd?.({ hasAudio: false, reason: 'empty-text' });
-    return () => {};
-  }
-
-  stopMekuSpeech();
-
-  // 1. Optional Backend Neural TTS Proxy (e.g., Azure bn-BD-PradeepNeural via VITE_TTS_ENDPOINT)
-  if (VOICE_PROVIDER_CONFIG.backendTtsEndpoint && typeof window !== 'undefined') {
-    const controller = new AbortController();
-    const voiceId = isBangla
-      ? VOICE_PROVIDER_CONFIG.recommendedBanglaVoiceId
-      : VOICE_PROVIDER_CONFIG.recommendedEnglishVoiceId;
-
-    fetch(VOICE_PROVIDER_CONFIG.backendTtsEndpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: spoken, lang: isBangla ? 'bn-BD' : 'en-BD', voiceId }),
-      signal: controller.signal,
-    })
-      .then(async (res) => {
-        if (!res.ok) throw new Error('TTS proxy unavailable');
-        const blob = await res.blob();
-        const url = URL.createObjectURL(blob);
-        const audio = new Audio(url);
-        activeAudioElement = audio;
-        audio.onplay = () =>
-          onStart?.({
-            hasAudio: true,
-            provider: VOICE_PROVIDER_CONFIG.configuredProvider,
-            voiceId,
-            lang: isBangla ? 'bn-BD' : 'en-BD',
-            isGenuineBdBangla: isBangla,
-          });
-        audio.onended = () => {
-          URL.revokeObjectURL(url);
-          activeAudioElement = null;
-          onEnd?.({ hasAudio: true, provider: VOICE_PROVIDER_CONFIG.configuredProvider, voiceId });
-        };
-        audio.onerror = () => {
-          URL.revokeObjectURL(url);
-          activeAudioElement = null;
-          onEnd?.({ hasAudio: false, reason: 'audio-playback-error' });
-        };
-        await audio.play();
-      })
-      .catch(() => {
-        onEnd?.({ hasAudio: false, reason: 'backend-tts-unreachable', voiceId: null });
-      });
-
-    return () => {
-      controller.abort();
-      stopMekuSpeech();
-    };
-  }
-
-  // 2. Browser Web Speech API with strict bn-BD validation
+function speakViaBrowserFallback({ spoken, isBangla, onStart, onEnd }) {
   if (!isSpeechSynthesisSupported()) {
     onEnd?.({ hasAudio: false, reason: 'speech-synthesis-unsupported', provider: 'none', voiceId: null });
     return () => {};
@@ -246,17 +235,15 @@ export function speakWithMeku({ text, isBangla = true, onStart, onEnd }) {
     const voices = window.speechSynthesis.getVoices() || [];
     const report = getAvailableVoiceReport();
 
-    if (isBangla) {
-      // Strictly reject non-Bangladesh voices so Kolkata/Hindi voices never impersonate Bangladesh Bengali
-      if (!report.isGenuineBdBangla) {
-        onEnd?.({
-          hasAudio: false,
-          reason: report.hasAnyKolkataBnInFallback ? 'only-bn-in-available-not-bd' : 'no-bn-bd-voice-installed',
-          provider: 'web-speech-api',
-          voiceId: null,
-        });
-        return () => {};
-      }
+    if (isBangla && !report.isGenuineBdBangla) {
+      // Never silently switch Bangla to English or Kolkata bn-IN
+      onEnd?.({
+        hasAudio: false,
+        reason: report.hasAnyKolkataBnInFallback ? 'only-bn-in-available-not-bd' : 'no-bn-bd-voice-installed',
+        provider: 'web-speech-api',
+        voiceId: null,
+      });
+      return () => {};
     }
 
     const matchedVoice = isBangla
@@ -267,7 +254,7 @@ export function speakWithMeku({ text, isBangla = true, onStart, onEnd }) {
     if (matchedVoice) utterance.voice = matchedVoice;
     utterance.lang = isBangla ? 'bn-BD' : (matchedVoice?.lang || 'en-US');
     utterance.rate = 0.96;
-    utterance.pitch = 0.96;
+    utterance.pitch = 0.88; // Slight natural adult male timbre if falling back to browser OS voice
 
     let finished = false;
     const finishOnce = (hasAudio = true, extra = {}) => {
@@ -283,13 +270,13 @@ export function speakWithMeku({ text, isBangla = true, onStart, onEnd }) {
       }
     };
 
-    const safetyTimeout = setTimeout(() => finishOnce(false, { reason: 'timeout' }), Math.min(13000, Math.max(3000, spoken.length * 70)));
+    const safetyTimeout = setTimeout(() => finishOnce(false, { reason: 'timeout' }), Math.min(14000, Math.max(3000, spoken.length * 75)));
 
     utterance.onstart = () =>
       onStart?.({
         hasAudio: true,
         provider: 'web-speech-api',
-        voiceId: matchedVoice?.name || 'System Default',
+        voiceId: matchedVoice?.name || 'System Default Male',
         lang: utterance.lang,
         isGenuineBdBangla: isBangla ? report.isGenuineBdBangla : false,
       });
@@ -313,6 +300,79 @@ export function speakWithMeku({ text, isBangla = true, onStart, onEnd }) {
     onEnd?.({ hasAudio: false, reason: 'exception' });
     return () => {};
   }
+}
+
+export function speakWithMeku({ text, isBangla = true, onStart, onEnd }) {
+  const spoken = cleanTextForSpeech(text);
+  if (!spoken) {
+    onEnd?.({ hasAudio: false, reason: 'empty-text' });
+    return () => {};
+  }
+
+  stopMekuSpeech();
+
+  // 1. Primary Path: Backend Neural Male TTS (`bn-BD-PradeepNeural` / `en-IN-PrabhatNeural`)
+  if (VOICE_PROVIDER_CONFIG.backendTtsEndpoint && typeof window !== 'undefined' && typeof Audio !== 'undefined') {
+    const controller = new AbortController();
+    let activeBrowserCancel = null;
+    const voiceId = isBangla
+      ? VOICE_PROVIDER_CONFIG.recommendedBanglaVoiceId
+      : VOICE_PROVIDER_CONFIG.recommendedEnglishVoiceId;
+
+    fetch(VOICE_PROVIDER_CONFIG.backendTtsEndpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: spoken, lang: isBangla ? 'bn-BD' : 'en' }),
+      signal: controller.signal,
+    })
+      .then(async (res) => {
+        if (!res.ok) throw new Error(`TTS HTTP ${res.status}`);
+        const usedVoice = res.headers.get('X-Voice-Id') || voiceId;
+        const usedLocale = res.headers.get('X-Voice-Locale') || (isBangla ? 'bn-BD' : 'en-IN');
+        const blob = await res.blob();
+        if (controller.signal.aborted) return;
+
+        const url = URL.createObjectURL(blob);
+        const audio = new Audio(url);
+        activeAudioElement = audio;
+
+        audio.onplay = () => {
+          onStart?.({
+            hasAudio: true,
+            provider: 'edge-neural',
+            voiceId: usedVoice,
+            lang: usedLocale,
+            gender: 'Male',
+            isGenuineBdBangla: isBangla,
+          });
+        };
+        audio.onended = () => {
+          URL.revokeObjectURL(url);
+          activeAudioElement = null;
+          onEnd?.({ hasAudio: true, provider: 'edge-neural', voiceId: usedVoice, lang: usedLocale });
+        };
+        audio.onerror = () => {
+          URL.revokeObjectURL(url);
+          activeAudioElement = null;
+          onEnd?.({ hasAudio: false, reason: 'audio-playback-error' });
+        };
+
+        await audio.play();
+      })
+      .catch((err) => {
+        if (controller.signal.aborted || err?.name === 'AbortError') return;
+        // Fallback to strictly male browser Web Speech API when backend audio fails/offline
+        activeBrowserCancel = speakViaBrowserFallback({ spoken, isBangla, onStart, onEnd });
+      });
+
+    return () => {
+      controller.abort();
+      activeBrowserCancel?.();
+      stopMekuSpeech();
+    };
+  }
+
+  return speakViaBrowserFallback({ spoken, isBangla, onStart, onEnd });
 }
 
 /**
@@ -474,7 +534,7 @@ export function searchDemoCatalogStrictly(inquiry, products = []) {
 }
 
 /**
- * Stateful Conversational Meku Response -> Future POST /api/v1/ai/chat
+ * Stateful Conversational Meku Response -> Live POST /api/v1/ai/chat with offline demo fallback
  */
 export async function sendAssistantMessage({
   message,
@@ -483,10 +543,26 @@ export async function sendAssistantMessage({
   language = 'bn',
   products = [],
 }) {
+  // Attempt live Node/MySQL backend API first when running inside browser
+  if (typeof window !== 'undefined') {
+    try {
+      const apiRes = await apiRequest('/ai/chat', {
+        method: 'POST',
+        body: { message, inquiryState, vehicleContext, language },
+        timeoutMs: 6000,
+      });
+      if (apiRes?.success && apiRes?.data) {
+        return apiRes.data;
+      }
+    } catch {
+      // Fall back transparently to local demo catalog state machine when offline
+    }
+  }
+
   await delay(650);
 
   const q = (message || '').toLowerCase().trim();
-  const isBangla = language === 'bn' || /[\u0980-\u09FF]/.test(message || '') || /\b(lagbe|kothay|er|notun|puraton|koto)\b/i.test(q);
+  const isBangla = language === 'bn';
   const timestamp = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
   // Friendly Greeting
@@ -722,7 +798,31 @@ export async function sendAssistantMessage({
 /**
  * Simulated Image Identification Endpoint -> Future POST /api/v1/ai/vision-identify
  */
-export async function identifyPartFromImage({ fileName = '', notes = '', language = 'bn', products = [] }) {
+export async function identifyPartFromImage({ file = null, fileName = '', notes = '', language = 'bn', products = [] }) {
+  if (typeof window !== 'undefined' && file) {
+    try {
+      const fd = new FormData();
+      fd.append('image', file);
+      fd.append('notes', notes || '');
+      fd.append('language', language);
+      const apiRes = await apiRequest('/ai/vision-identify', {
+        method: 'POST',
+        body: fd,
+        timeoutMs: 8000,
+      });
+      if (apiRes?.success && apiRes?.data) {
+        return {
+          id: `meku-img-${Date.now()}`,
+          sender: 'ai',
+          ...apiRes.data,
+          time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        };
+      }
+    } catch {
+      // Fall back to offline preview flow
+    }
+  }
+
   await delay(950);
 
   const combined = `${fileName} ${notes}`.toLowerCase();

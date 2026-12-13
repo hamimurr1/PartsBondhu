@@ -14,7 +14,7 @@ export default function RarePartsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const currentTab = searchParams.get('tab') || 'request'; // 'request' | 'browse'
 
-  const { rareRequests, addRareRequest, addOfferToRequest, formatPrice, language } = useMarketplace();
+  const { rareRequests, addRareRequest, addOfferToRequest, acceptRareOffer, formatPrice, language } = useMarketplace();
   const { user, showToast } = useAuth();
 
   const [selectedRequestForOffer, setSelectedRequestForOffer] = useState(null);
@@ -364,12 +364,22 @@ export default function RarePartsPage() {
 
                           <div className="flex items-center justify-between pt-2 border-t border-emerald-100 text-[11px] text-slate-500">
                             <span>Delivery: {off.deliveryDays}</span>
-                            <button
-                              onClick={() => showToast(`Offer from ${off.sellerName} accepted! Merchant will contact you at ${req.customerPhone}`)}
-                              className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
-                            >
-                              Accept Quote
-                            </button>
+                            {off.status === 'accepted' ? (
+                              <span className="px-2.5 py-1 rounded-lg bg-emerald-700 text-white font-bold">
+                                Quote Accepted
+                              </span>
+                            ) : off.status === 'declined' || req.status === 'fulfilled' ? (
+                              <span className="px-2.5 py-1 rounded-lg bg-slate-200 text-slate-600 font-semibold">
+                                {off.status === 'declined' ? 'Declined' : 'Closed'}
+                              </span>
+                            ) : (
+                              <button
+                                onClick={() => acceptRareOffer(off.id)}
+                                className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
+                              >
+                                Accept Quote
+                              </button>
+                            )}
                           </div>
                         </div>
                       ))}

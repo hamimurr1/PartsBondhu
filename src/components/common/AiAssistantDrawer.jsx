@@ -2,7 +2,8 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
   X, Send, Mic, MicOff, ShoppingBag,
-  ArrowRight, User, RefreshCw, ExternalLink, Check
+  ArrowRight, User, RefreshCw, ExternalLink, Check,
+  Volume2, VolumeX, Square, RotateCcw, Globe
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import MekuCharacter from '../ai/MekuCharacter';
@@ -12,6 +13,8 @@ import {
   sendAssistantMessage,
   AI_SUGGESTED_PROMPTS,
   transcribeVoiceInput,
+  speakWithMeku,
+  stopMekuSpeech,
 } from '../../services/aiAssistantService';
 
 export default function AiAssistantDrawer() {
@@ -28,8 +31,12 @@ export default function AiAssistantDrawer() {
     language
   } = useMarketplace();
 
+  const [drawerLang, setDrawerLang] = useState('bn');
   const [drawerInquiry, setDrawerInquiry] = useState({ ...EMPTY_INQUIRY });
   const [drawerMekuState, setDrawerMekuState] = useState('greeting');
+  const [drawerSpeechEnabled, setDrawerSpeechEnabled] = useState(true);
+  const [isDrawerAudioSpeaking, setIsDrawerAudioSpeaking] = useState(false);
+  const cancelDrawerSpeechRef = useRef(() => {});
   const [messages, setMessages] = useState([
     {
       id: 'm-1',
@@ -70,9 +77,38 @@ export default function AiAssistantDrawer() {
     }
   }, [aiInitialQuery, isAiOpen]);
 
+  const interruptDrawerSpeech = () => {
+    cancelDrawerSpeechRef.current?.();
+    stopMekuSpeech();
+    setIsDrawerAudioSpeaking(false);
+  };
+
+  const speakDrawerReply = (reply, targetLang = drawerLang) => {
+    if (!drawerSpeechEnabled || !reply) return;
+    const isBn = targetLang === 'bn';
+    const text = isBn && reply.textBn ? reply.textBn : (reply.textEn || reply.text);
+    const outcome = reply.outcomeState || 'idle';
+    cancelDrawerSpeechRef.current = speakWithMeku({
+      text,
+      isBangla: isBn,
+      onStart: ({ hasAudio }) => {
+        if (hasAudio) {
+          setIsDrawerAudioSpeaking(true);
+          setDrawerMekuState('speaking');
+        }
+      },
+      onEnd: () => {
+        setIsDrawerAudioSpeaking(false);
+        setDrawerMekuState(outcome);
+      },
+    });
+  };
+
   const handleUserSend = async (textToSend) => {
     const query = (textToSend !== undefined ? textToSend : inputText).trim();
     if (!query || isThinking) return;
+
+    interruptDrawerSpeech();
 
     const userMsg = {
       id: `u-${Date.now()}`,
@@ -89,7 +125,7 @@ export default function AiAssistantDrawer() {
     const aiReply = await sendAssistantMessage({
       message: query,
       inquiryState: drawerInquiry,
-      language: language || 'bn',
+      language: drawerLang,
       products,
     });
 
@@ -99,6 +135,7 @@ export default function AiAssistantDrawer() {
     setMessages((prev) => [...prev, aiReply]);
     setIsThinking(false);
     setDrawerMekuState(aiReply.outcomeState || 'idle');
+    speakDrawerReply(aiReply, drawerLang);
   };
 
   const toggleVoiceSimulation = () => {
@@ -161,31 +198,67 @@ export default function AiAssistantDrawer() {
               <div className="p-4 border-b border-[#252D3A] flex items-center justify-between bg-[#14213D]">
                 <div className="flex items-center gap-3">
                   <div className="w-20 h-20 rounded-xl bg-[#0E172B] border border-[#C5A46D]/50 flex items-center justify-center overflow-hidden shrink-0">
-                    <MekuCharacter state={drawerMekuState} size="drawer" />
+                    <MekuCharacter state={drawerMekuState} isAudioSpeaking={isDrawerAudioSpeaking} size="drawer" />
                   </div>
                   <div>
                     <div className="flex items-center gap-2">
                       <h3 className="font-heading font-bold text-base text-white">মেকু (Meku)</h3>
                       <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-[#C92A2A]/20 text-[#F3F5F8] border border-[#C92A2A]/40">
-                        DEMO MODE
+                        MALE AI
                       </span>
                     </div>
                     <p className="text-[11px] text-[#AEBBCB]">Your Friendly AI Mechanic</p>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setDrawerLang((l) => (l === 'bn' ? 'en' : 'bn'))}
+                    className="px-2 py-1 rounded-lg bg-[#252D3A] text-[10px] font-mono font-bold text-[#F3F5F8] border border-[#AEBBCB]/25 flex items-center gap-1"
+                    title="Switch Drawer Language"
+                  >
+                    <Globe className="w-3 h-3 text-[#C92A2A]" />
+                    <span>{drawerLang === 'bn' ? 'বাংলা' : 'EN'}</span>
+                  </button>
+                  {isDrawerAudioSpeaking && (
+                    <button
+                      type="button"
+                      onClick={interruptDrawerSpeech}
+                      className="p-1.5 rounded-lg bg-[#C92A2A] text-white"
+                      title="Stop Speaking"
+                    >
+                      <Square className="w-3 h-3 fill-current" />
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (drawerSpeechEnabled) interruptDrawerSpeech();
+                      setDrawerSpeechEnabled((s) => !s);
+                    }}
+                    className={`p-1.5 rounded-lg border ${drawerSpeechEnabled ? 'bg-[#252D3A] border-[#C5A46D]/40 text-[#C5A46D]' : 'bg-[#C92A2A]/25 border-[#C92A2A]/60 text-white'}`}
+                    title={drawerSpeechEnabled ? 'Mute Drawer Voice' : 'Unmute Drawer Voice'}
+                  >
+                    {drawerSpeechEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+                  </button>
                   <Link
                     to="/ai-assistant"
-                    onClick={() => setIsAiOpen(false)}
+                    onClick={() => {
+                      interruptDrawerSpeech();
+                      setIsAiOpen(false);
+                    }}
                     className="px-2.5 py-1.5 rounded-lg bg-[#C92A2A] hover:bg-[#A91F1F] text-white text-[11px] font-semibold flex items-center gap-1 transition-colors"
                   >
-                    <span>Full View</span>
+                    <span>Full</span>
                     <ExternalLink className="w-3 h-3" />
                   </Link>
                   <button
-                    onClick={() => setIsAiOpen(false)}
-                    className="p-2 rounded-lg text-[#AEBBCB] hover:text-white hover:bg-[#252D3A] transition-colors"
+                    onClick={() => {
+                      interruptDrawerSpeech();
+                      setIsAiOpen(false);
+                    }}
+                    className="p-1.5 rounded-lg text-[#AEBBCB] hover:text-white hover:bg-[#252D3A] transition-colors"
                     aria-label="Close AI drawer"
                   >
                     <X className="w-5 h-5" />
@@ -222,11 +295,24 @@ export default function AiAssistantDrawer() {
                             </span>
                           )}
                           <p className="leading-relaxed whitespace-pre-line text-xs sm:text-[13px]">
-                            {language === 'en' && msg.textEn ? msg.textEn : (msg.textBn || msg.text)}
+                            {drawerLang === 'en' && msg.textEn ? msg.textEn : (msg.textBn || msg.text)}
                           </p>
-                          <span className="block text-[10px] opacity-60 text-right mt-1.5 font-mono">
-                            {msg.time}
-                          </span>
+                          <div className="flex items-center justify-between mt-1.5">
+                            {!isUser ? (
+                              <button
+                                type="button"
+                                onClick={() => speakDrawerReply(msg, drawerLang)}
+                                className="inline-flex items-center gap-1 text-[10px] font-mono text-[#C5A46D] hover:text-white"
+                                title="Replay Speech"
+                              >
+                                <RotateCcw className="w-2.5 h-2.5" />
+                                <span>Replay</span>
+                              </button>
+                            ) : <span />}
+                            <span className="text-[10px] opacity-60 font-mono">
+                              {msg.time}
+                            </span>
+                          </div>
                         </div>
 
                         {!isUser && msg.quickReplies && msg.quickReplies.length > 0 && (

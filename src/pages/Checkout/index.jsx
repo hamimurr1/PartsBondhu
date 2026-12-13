@@ -1,40 +1,134 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { 
   ShieldCheck, CheckCircle2, Truck, CreditCard, 
-  MapPin, Phone, User, ArrowRight, Package, Check 
+  MapPin, Phone, User, ArrowRight, Package, Check, AlertCircle 
 } from 'lucide-react';
 import Breadcrumbs from '../../components/common/Breadcrumbs';
 import { useMarketplace } from '../../context/MarketplaceContext';
 import { useAuth } from '../../context/AuthContext';
+import { marketplaceApi } from '../../services/marketplaceApi';
 
 export default function CheckoutPage() {
   const navigate = useNavigate();
-  const { cart, cartSubtotal, cartDeliveryFee, cartTotal, placeOrder, formatPrice } = useMarketplace();
-  const { user } = useAuth();
+  const { cart, cartSubtotal, cartDeliveryFee, cartTotal, addresses, placeOrder, formatPrice, syncAuthenticatedUserData } = useMarketplace();
+  const { user, isLoggedIn, authSource, showToast } = useAuth();
 
-  const [fullName, setFullName] = useState(user?.name || 'Tarek Mahmud');
-  const [phoneNumber, setPhoneNumber] = useState(user?.phone || '+880 1711-223344');
-  const [address, setAddress] = useState('House 14, Road 5, Mirpur DOHS, Dhaka');
-  const [city, setCity] = useState('Dhaka');
-  const [district, setDistrict] = useState('Dhaka');
-  const [deliveryMethod, setDeliveryMethod] = useState('courier'); // 'courier' | 'express'
-  const [paymentMethod, setPaymentMethod] = useState('bkash'); // 'cod' | 'bkash' | 'nagad' | 'card'
-  const [bkashNumber, setBkashNumber] = useState('01711223344');
+  const defaultAddr = addresses.find((a) => a.isDefault) || addresses[0];
+  const [selectedAddressId, setSelectedAddressId] = useState(defaultAddr?.id || null);
+  const [fullName, setFullName] = useState(defaultAddr?.recipientName || user?.name || 'Tarek Mahmud');
+  const [phoneNumber, setPhoneNumber] = useState(defaultAddr?.phone || user?.phone || '+880 1711-223344');
+  const [address, setAddress] = useState(defaultAddr?.streetAddress || 'House 14, Road 5, Mirpur DOHS, Dhaka');
+  const [city, setCity] = useState(defaultAddr?.city || 'Dhaka');
+  const [district, setDistrict] = useState(defaultAddr?.city || 'Dhaka');
+  const [deliveryMethod, setDeliveryMethod] = useState('courier');
+  const [paymentMethod, setPaymentMethod] = useState('bkash'); // 'cod' | 'bkash' | 'nagad' | 'online_card'
+  const [walletNumber, setWalletNumber] = useState('01711223344');
 
-  // Success Modal State
+  const [serverQuote, setServerQuote] = useState(null);
+  const [checkoutError, setCheckoutError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  // Payment verification modal & Final Confirmation modal
+  const [pendingPaymentOrder, setPendingPaymentOrder] = useState(null);
+  const [verifyingPayment, setVerifyingPayment] = useState(false);
   const [confirmedOrder, setConfirmedOrder] = useState(null);
 
-  const handleSubmitOrder = (e) => {
+  const handleSelectSavedAddress = (addr) => {
+    setSelectedAddressId(addr.id);
+    setFullName(addr.recipientName);
+    setPhoneNumber(addr.phone);
+    setAddress(addr.streetAddress);
+    setCity(addr.city);
+    setDistrict(addr.city);
+  };
+
+  useEffect(() => {
+    if (!isLoggedIn || authSource !== 'api' || cart.length === 0) return;
+    marketplaceApi
+      .validateCheckout({
+        addressId: selectedAddressId || undefined,
+        deliveryAddress: `${address}, ${city}`,
+        shippingCity: district || city,
+        recipientName: fullName,
+        recipientPhone: phoneNumber,
+        paymentMethod,
+        deliveryMethod,
+        items: cart.map((i) => ({ productId: i.product.id, quantity: i.quantity })),
+      })
+      .then((res) => {
+        if (res?.data) setServerQuote(res.data);
+      })
+      .catch(() => {});
+  }, [isLoggedIn, authSource, cart, selectedAddressId, address, city, district, fullName, phoneNumber, paymentMethod, deliveryMethod]);
+
+  const effectiveSubtotal = serverQuote?.pricing?.subtotal ?? cartSubtotal;
+  const effectiveDeliveryFee = serverQuote?.pricing?.deliveryFee ?? cartDeliveryFee;
+  const effectiveTotal = serverQuote?.pricing?.total ?? cartTotal;
+
+  const handleSubmitOrder = async (e) => {
     e.preventDefault();
-    if (cart.length === 0) return;
+    if (cart.length === 0 || submitting) return;
+    setCheckoutError('');
+    setSubmitting(true);
 
-    const order = placeOrder({
-      address: `${address}, ${city}`,
-      paymentMethod: paymentMethod === 'bkash' ? 'bKash Online' : paymentMethod === 'nagad' ? 'Nagad' : 'Cash on Delivery'
-    });
+    try {
+      const order = await placeOrder({
+        addressId: selectedAddressId || undefined,
+        address: `${address}, ${city}`,
+        shippingCity: district || city,
+        recipientName: fullName,
+        recipientPhone: phoneNumber,
+        deliveryMethod,
+        paymentMethod,
+      });
 
-    setConfirmedOrder(order);
+      if (authSource === 'api' && paymentMethod !== 'cod') {
+        const payRes = await marketplaceApi.initiatePayment({
+          orderId: order.id,
+          method: paymentMethod === 'card' ? 'online_card' : paymentMethod,
+          accountNumber: walletNumber,
+        });
+        setPendingPaymentOrder({
+          order,
+          payment: payRes?.data?.payment,
+          sandboxNotice: payRes?.data?.sandboxNotice,
+        });
+      } else {
+        setConfirmedOrder(order);
+      }
+    } catch (err) {
+      setCheckoutError(err.message || 'Unable to place order. Please review your cart and delivery details.');
+      showToast(err.message || 'Checkout failed', 'error');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleVerifySandboxPayment = async (outcome = 'verified') => {
+    if (!pendingPaymentOrder?.payment) return;
+    setVerifyingPayment(true);
+    try {
+      const res = await marketplaceApi.verifyPayment({
+        paymentId: pendingPaymentOrder.payment.id,
+        gatewayRef: pendingPaymentOrder.payment.gatewayRef,
+        simulatedOutcome: outcome,
+      });
+      await syncAuthenticatedUserData();
+      if (res?.data?.verified) {
+        const refreshed = await marketplaceApi.getOrderById(pendingPaymentOrder.order.id);
+        setConfirmedOrder(refreshed?.data?.order || { ...pendingPaymentOrder.order, paymentStatus: 'paid', status: 'confirmed' });
+        setPendingPaymentOrder(null);
+        showToast('Sandbox payment verified and order confirmed!');
+      } else {
+        setCheckoutError('Sandbox payment was marked as failed. You can retry payment from Customer Dashboard.');
+        setPendingPaymentOrder(null);
+      }
+    } catch (err) {
+      showToast(err.message || 'Payment verification failed.', 'error');
+    } finally {
+      setVerifyingPayment(false);
+    }
   };
 
   return (
@@ -72,6 +166,43 @@ export default function CheckoutPage() {
                   Recipient & Delivery Address
                 </h2>
               </div>
+
+              {addresses.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {addresses.map((addr) => (
+                    <button
+                      key={addr.id}
+                      type="button"
+                      onClick={() => handleSelectSavedAddress(addr)}
+                      className={`px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all ${
+                        selectedAddressId === addr.id
+                          ? 'border-brand-orange bg-orange-50 text-brand-orange'
+                          : 'border-slate-200 text-slate-600 hover:border-slate-300'
+                      }`}
+                    >
+                      {addr.label} ({addr.city})
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => setSelectedAddressId(null)}
+                    className={`px-3 py-1.5 rounded-xl border text-xs font-semibold ${
+                      selectedAddressId === null
+                        ? 'border-navy-900 bg-navy-900 text-white'
+                        : 'border-slate-200 text-slate-600'
+                    }`}
+                  >
+                    + Custom Address
+                  </button>
+                </div>
+              )}
+
+              {checkoutError && (
+                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{checkoutError}</span>
+                </div>
+              )}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
@@ -206,9 +337,9 @@ export default function CheckoutPage() {
                 {/* Card */}
                 <button
                   type="button"
-                  onClick={() => setPaymentMethod('card')}
+                  onClick={() => setPaymentMethod('online_card')}
                   className={`p-4 rounded-2xl border text-center transition-all ${
-                    paymentMethod === 'card'
+                    paymentMethod === 'online_card'
                       ? 'border-sky-500 bg-sky-50/40 ring-2 ring-sky-500/20'
                       : 'border-slate-200 hover:border-slate-300'
                   }`}
@@ -218,25 +349,29 @@ export default function CheckoutPage() {
                 </button>
               </div>
 
-              {/* bKash Payment Simulation Box */}
-              {paymentMethod === 'bkash' && (
-                <div className="p-4 rounded-2xl bg-pink-50/80 border border-pink-200 space-y-3">
+              {/* Online Wallet Sandbox Box */}
+              {paymentMethod !== 'cod' && (
+                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-pink-900">bKash Payment Gateway (Demo Integration)</span>
-                    <span className="text-[11px] text-pink-700 font-bold">Pay: {formatPrice(cartTotal)}</span>
+                    <span className="text-xs font-bold text-navy-950">
+                      {paymentMethod.toUpperCase()} Gateway (Sandbox Demo Integration)
+                    </span>
+                    <span className="text-[11px] text-brand-orange font-bold">Pay: {formatPrice(effectiveTotal)}</span>
                   </div>
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-700 mb-1">bKash Account Number</label>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                      Account / Reference Number (Masked Only — No PIN/OTP Stored)
+                    </label>
                     <input
                       type="text"
-                      value={bkashNumber}
-                      onChange={(e) => setBkashNumber(e.target.value)}
+                      value={walletNumber}
+                      onChange={(e) => setWalletNumber(e.target.value)}
                       placeholder="01XXXXXXXXX"
-                      className="w-full px-3 py-2 rounded-xl border border-pink-300 text-xs font-mono bg-white focus:outline-none"
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono bg-white focus:outline-none"
                     />
                   </div>
-                  <p className="text-[10px] text-pink-700">
-                    A mock verification code will be simulated upon clicking Place Order.
+                  <p className="text-[10px] text-slate-600">
+                    Online orders remain pending verification until server-side sandbox gateway confirmation completes after order creation.
                   </p>
                 </div>
               )}
@@ -267,28 +402,28 @@ export default function CheckoutPage() {
             <div className="pt-3 border-t border-slate-100 space-y-2 text-xs">
               <div className="flex justify-between text-slate-600">
                 <span>Subtotal:</span>
-                <span className="font-bold text-navy-950">{formatPrice(cartSubtotal)}</span>
+                <span className="font-bold text-navy-950">{formatPrice(effectiveSubtotal)}</span>
               </div>
               <div className="flex justify-between text-slate-600">
-                <span>Courier Logistics:</span>
+                <span>Courier Logistics ({district || city}):</span>
                 <span className="font-bold text-navy-950">
-                  {cartDeliveryFee === 0 ? <span className="text-emerald-600">FREE</span> : formatPrice(cartDeliveryFee)}
+                  {effectiveDeliveryFee === 0 ? <span className="text-emerald-600">FREE</span> : formatPrice(effectiveDeliveryFee)}
                 </span>
               </div>
               <div className="pt-2 border-t border-slate-100 flex justify-between items-baseline text-sm">
                 <span className="font-bold text-navy-950">Total Amount:</span>
                 <span className="font-heading font-black text-2xl text-brand-orange">
-                  {formatPrice(cartTotal)}
+                  {formatPrice(effectiveTotal)}
                 </span>
               </div>
             </div>
 
             <button
               type="submit"
-              disabled={cart.length === 0}
+              disabled={cart.length === 0 || submitting}
               className="w-full py-4 px-4 rounded-xl bg-brand-orange hover:bg-brand-orange-hover text-white font-bold text-sm shadow-glow-orange transition-all flex items-center justify-center gap-2 disabled:opacity-50"
             >
-              <span>Place Order ({formatPrice(cartTotal)})</span>
+              <span>{submitting ? 'Processing Order...' : `Place Order (${formatPrice(effectiveTotal)})`}</span>
               <ArrowRight className="w-4 h-4" />
             </button>
 
@@ -299,6 +434,63 @@ export default function CheckoutPage() {
 
         </div>
       </form>
+
+      {/* SANDBOX PAYMENT VERIFICATION MODAL */}
+      {pendingPaymentOrder && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="fixed inset-0 bg-navy-950/80 backdrop-blur-md" />
+          <div className="relative w-full max-w-md bg-white rounded-3xl p-8 shadow-2xl border border-slate-200 z-10 space-y-4">
+            <div className="text-center space-y-1">
+              <span className="px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold uppercase">
+                Sandbox Gateway Verification
+              </span>
+              <h3 className="font-heading font-black text-xl text-navy-950">
+                Verify {pendingPaymentOrder.payment?.method?.toUpperCase()} Payment
+              </h3>
+              <p className="text-xs text-slate-500">
+                {pendingPaymentOrder.sandboxNotice}
+              </p>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs space-y-2">
+              <div className="flex justify-between">
+                <span className="text-slate-500">Order ID:</span>
+                <span className="font-mono font-bold text-navy-950">{pendingPaymentOrder.order.id}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500">Gateway Ref:</span>
+                <span className="font-mono font-bold text-brand-orange">{pendingPaymentOrder.payment?.gatewayRef}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500">Amount:</span>
+                <span className="font-bold text-navy-950">{formatPrice(pendingPaymentOrder.payment?.amount)}</span>
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-2 pt-2">
+              <button
+                type="button"
+                disabled={verifyingPayment}
+                onClick={() => handleVerifySandboxPayment('verified')}
+                className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs disabled:opacity-50"
+              >
+                {verifyingPayment ? 'Verifying with Server...' : 'Confirm Sandbox Payment (Verified)'}
+              </button>
+              <button
+                type="button"
+                disabled={verifyingPayment}
+                onClick={() => {
+                  setConfirmedOrder(pendingPaymentOrder.order);
+                  setPendingPaymentOrder(null);
+                }}
+                className="w-full py-2.5 rounded-xl border border-slate-200 text-slate-600 font-semibold text-xs hover:bg-slate-50"
+              >
+                Pay Later / Keep Pending
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* SUCCESS CONFIRMATION MODAL */}
       {confirmedOrder && (

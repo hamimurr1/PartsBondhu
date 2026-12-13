@@ -14,14 +14,23 @@ export default function LoginPage() {
   const [password, setPassword] = useState('password123');
   const [showPassword, setShowPassword] = useState(false);
   const [selectedRole, setSelectedRole] = useState('customer');
+  const [submitting, setSubmitting] = useState(false);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    login(selectedRole, { email });
-    if (selectedRole === 'admin') navigate('/admin-dashboard');
-    else if (selectedRole === 'merchant') navigate('/merchant-dashboard');
-    else if (selectedRole === 'individual_seller') navigate('/seller-dashboard');
-    else navigate(redirect === '/' ? '/customer-dashboard' : redirect);
+    setSubmitting(true);
+    try {
+      const signedIn = await login(selectedRole, { email, password });
+      const targetRole = signedIn?.role || selectedRole;
+      if (targetRole === 'admin') navigate('/admin-dashboard');
+      else if (targetRole === 'merchant') navigate('/merchant-dashboard');
+      else if (targetRole === 'individual_seller') navigate('/seller-dashboard');
+      else navigate(redirect === '/' ? '/customer-dashboard' : redirect);
+    } catch {
+      // toast displays auth error from API
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
