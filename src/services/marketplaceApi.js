@@ -153,4 +153,210 @@ export const marketplaceApi = {
   deleteAdminBanner: (id) => apiRequest(`/admin/banners/${id}`, { method: 'DELETE' }),
   sendAdminAnnouncement: (payload) => apiRequest('/admin/announcements', { method: 'POST', body: payload }),
   getAdminAuditLogs: () => apiRequest('/admin/audit-logs'),
+
+  // Phase 4: Auth Lifecycle & Profile Management
+  forgotPassword: (payload) => apiRequest('/auth/forgot-password', { method: 'POST', body: payload }),
+  resetPassword: (payload) => apiRequest('/auth/reset-password', { method: 'POST', body: payload }),
+  changePassword: (payload) => apiRequest('/auth/change-password', { method: 'POST', body: payload }),
+  getProfile: () => apiRequest('/profile'),
+  updateProfile: (payload) => apiRequest('/profile', { method: 'PATCH', body: payload }),
+  uploadProfileAvatar: (formData) => apiRequest('/profile/avatar', { method: 'POST', body: formData }),
+  getPublicSystemStatus: () => apiRequest('/system/public-status'),
+
+  // Phase 4: Super Admin Command Center
+  getSuperAdminOverview: (params = {}) => {
+    const qs = new URLSearchParams(
+      Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== '')
+    ).toString();
+    return apiRequest(`/super-admin/overview${qs ? `?${qs}` : ''}`);
+  },
+  getSuperAdminUsers: (params = {}) => {
+    const qs = new URLSearchParams(
+      Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== '')
+    ).toString();
+    return apiRequest(`/super-admin/users${qs ? `?${qs}` : ''}`);
+  },
+  getSuperAdminUserDetail: (id) => apiRequest(`/super-admin/users/${id}`),
+  updateSuperAdminUserStatus: (id, payload) =>
+    apiRequest(`/super-admin/users/${id}/status`, { method: 'PATCH', body: payload }),
+  getSuperAdminOrders: (params = {}) => {
+    const qs = new URLSearchParams(
+      Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== '')
+    ).toString();
+    return apiRequest(`/super-admin/orders${qs ? `?${qs}` : ''}`);
+  },
+  getSuperAdminOrderDetail: (id) => apiRequest(`/super-admin/orders/${id}`),
+  getSuperAdminProducts: (params = {}) => {
+    const qs = new URLSearchParams(
+      Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== '')
+    ).toString();
+    return apiRequest(`/super-admin/products${qs ? `?${qs}` : ''}`);
+  },
+  getSuperAdminPayments: (params = {}) => {
+    const qs = new URLSearchParams(
+      Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== '')
+    ).toString();
+    return apiRequest(`/super-admin/payments${qs ? `?${qs}` : ''}`);
+  },
+  getSuperAdminShipments: (params = {}) => {
+    const qs = new URLSearchParams(
+      Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== '')
+    ).toString();
+    return apiRequest(`/super-admin/shipments${qs ? `?${qs}` : ''}`);
+  },
+  getSuperAdminAuditLogs: (params = {}) => {
+    const qs = new URLSearchParams(
+      Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== '')
+    ).toString();
+    return apiRequest(`/super-admin/audit-logs${qs ? `?${qs}` : ''}`);
+  },
+  getSuperAdminDbHealth: () => apiRequest('/super-admin/database/health'),
+  getSuperAdminDbTables: () => apiRequest('/super-admin/database/tables'),
+  getSuperAdminDbBackups: () => apiRequest('/super-admin/database/backups'),
+  createSuperAdminDbBackup: (payload) =>
+    apiRequest('/super-admin/database/backups', { method: 'POST', body: payload }),
+  restoreSuperAdminDbBackup: (payload) =>
+    apiRequest('/super-admin/database/restore', { method: 'POST', body: payload }),
+  getSuperAdminSettings: () => apiRequest('/super-admin/settings'),
+  updateSuperAdminSettings: (payload) =>
+    apiRequest('/super-admin/settings', { method: 'PATCH', body: payload }),
+
+  // Phase 5 — Garage & Mechanic Service Network + Customer Vehicles + Bookings
+  getServiceNetworkMeta: () => apiRequest('/service-network/meta'),
+  getGarages: (params = {}) => {
+    const qs = new URLSearchParams(
+      Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== '')
+    ).toString();
+    return apiRequest(`/garages${qs ? `?${qs}` : ''}`);
+  },
+  getGarageDetail: (id) => apiRequest(`/garages/${encodeURIComponent(id)}`),
+  getMechanics: (params = {}) => {
+    const qs = new URLSearchParams(
+      Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== '')
+    ).toString();
+    return apiRequest(`/mechanics${qs ? `?${qs}` : ''}`);
+  },
+  getMechanicDetail: (id) => apiRequest(`/mechanics/${encodeURIComponent(id)}`),
+
+  // Customer Vehicles & Service Bookings
+  getCustomerVehicles: () => apiRequest('/vehicles'),
+  createCustomerVehicle: (payload) => apiRequest('/vehicles', { method: 'POST', body: payload }),
+  updateCustomerVehicle: (id, payload) =>
+    apiRequest(`/vehicles/${encodeURIComponent(id)}`, { method: 'PATCH', body: payload }),
+  deleteCustomerVehicle: (id) =>
+    apiRequest(`/vehicles/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+
+  getServiceBookings: () => apiRequest('/service-bookings'),
+  createServiceBooking: (formDataOrPayload) =>
+    apiRequest('/service-bookings', { method: 'POST', body: formDataOrPayload }),
+  getServiceBookingDetail: (id) => apiRequest(`/service-bookings/${encodeURIComponent(id)}`),
+  transitionServiceBooking: (id, payload) =>
+    apiRequest(`/service-bookings/${encodeURIComponent(id)}/status`, { method: 'PATCH', body: payload }),
+  submitServiceBookingReview: (id, payload) =>
+    apiRequest(`/service-bookings/${encodeURIComponent(id)}/review`, { method: 'POST', body: payload }),
+
+  // Garage Owner Workspace
+  getOwnedGarageWorkspace: () => apiRequest('/garage/profile'),
+  saveOwnedGarageProfile: (payload) => apiRequest('/garage/profile', { method: 'POST', body: payload }),
+  uploadGarageMedia: (formData) => apiRequest('/garage/media', { method: 'POST', body: formData }),
+  uploadGarageVerificationDoc: (formData) => apiRequest('/garage/documents', { method: 'POST', body: formData }),
+  createGarageService: (payload) => apiRequest('/garage/services', { method: 'POST', body: payload }),
+  updateGarageService: (serviceId, payload) =>
+    apiRequest(`/garage/services/${encodeURIComponent(serviceId)}`, { method: 'PATCH', body: payload }),
+  deleteGarageService: (serviceId) =>
+    apiRequest(`/garage/services/${encodeURIComponent(serviceId)}`, { method: 'DELETE' }),
+  inviteOrRegisterGarageMechanic: (payload) =>
+    apiRequest('/garage/team/invite', { method: 'POST', body: payload }),
+  removeGarageTeamMember: (membershipId) =>
+    apiRequest(`/garage/team/${encodeURIComponent(membershipId)}/remove`, { method: 'PATCH' }),
+  getGarageOwnerBookings: () => apiRequest('/garage/bookings'),
+
+  // Mechanic Workspace
+  getMechanicWorkspace: () => apiRequest('/mechanic/profile'),
+  saveMechanicProfile: (payload) => apiRequest('/mechanic/profile', { method: 'POST', body: payload }),
+  uploadMechanicPhoto: (formData) => apiRequest('/mechanic/photo', { method: 'POST', body: formData }),
+  createMechanicSkill: (payload) => apiRequest('/mechanic/skills', { method: 'POST', body: payload }),
+  updateMechanicSkill: (skillId, payload) =>
+    apiRequest(`/mechanic/skills/${encodeURIComponent(skillId)}`, { method: 'PATCH', body: payload }),
+  deleteMechanicSkill: (skillId) =>
+    apiRequest(`/mechanic/skills/${encodeURIComponent(skillId)}`, { method: 'DELETE' }),
+  updateMechanicAvailability: (slots) =>
+    apiRequest('/mechanic/availability', { method: 'PUT', body: { slots } }),
+  uploadMechanicVerificationDoc: (formData) =>
+    apiRequest('/mechanic/documents', { method: 'POST', body: formData }),
+  respondMechanicInvitation: (membershipId, decision) =>
+    apiRequest(`/mechanic/invitations/${encodeURIComponent(membershipId)}`, {
+      method: 'PATCH',
+      body: { decision },
+    }),
+  getMechanicBookings: () => apiRequest('/mechanic/bookings'),
+
+  // Admin & Super Admin Provider Verification & Service Booking Oversight
+  getAdminProviders: (params = {}) => {
+    const qs = new URLSearchParams(
+      Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== '')
+    ).toString();
+    return apiRequest(`/admin/providers${qs ? `?${qs}` : ''}`);
+  },
+  updateGarageVerificationAdmin: (id, payload) =>
+    apiRequest(`/admin/providers/garages/${encodeURIComponent(id)}/verification`, {
+      method: 'PATCH',
+      body: payload,
+    }),
+  updateMechanicVerificationAdmin: (id, payload) =>
+    apiRequest(`/admin/providers/mechanics/${encodeURIComponent(id)}/verification`, {
+      method: 'PATCH',
+      body: payload,
+    }),
+  reviewProviderDocAdmin: (kind, docId, payload) =>
+    apiRequest(`/admin/providers/documents/${encodeURIComponent(kind)}/${encodeURIComponent(docId)}`, {
+      method: 'PATCH',
+      body: payload,
+    }),
+  getAdminServiceBookings: (params = {}) => {
+    const qs = new URLSearchParams(
+      Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== '')
+    ).toString();
+    return apiRequest(`/admin/service-bookings${qs ? `?${qs}` : ''}`);
+  },
+
+  getSuperAdminProviders: (params = {}) => {
+    const qs = new URLSearchParams(
+      Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== '')
+    ).toString();
+    return apiRequest(`/super-admin/providers${qs ? `?${qs}` : ''}`);
+  },
+  updateGarageVerificationSuperAdmin: (id, payload) =>
+    apiRequest(`/super-admin/providers/garages/${encodeURIComponent(id)}/verification`, {
+      method: 'PATCH',
+      body: payload,
+    }),
+  updateMechanicVerificationSuperAdmin: (id, payload) =>
+    apiRequest(`/super-admin/providers/mechanics/${encodeURIComponent(id)}/verification`, {
+      method: 'PATCH',
+      body: payload,
+    }),
+  reviewProviderDocSuperAdmin: (kind, docId, payload) =>
+    apiRequest(`/super-admin/providers/documents/${encodeURIComponent(kind)}/${encodeURIComponent(docId)}`, {
+      method: 'PATCH',
+      body: payload,
+    }),
+  getSuperAdminServiceBookings: (params = {}) => {
+    const qs = new URLSearchParams(
+      Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== '')
+    ).toString();
+    return apiRequest(`/super-admin/service-bookings${qs ? `?${qs}` : ''}`);
+  },
 };
+
+export async function fetchPrivateDocumentUrl(viewPath) {
+  const token = typeof window !== 'undefined' ? window.localStorage.getItem('partsbondhu_token') : null;
+  const res = await fetch(viewPath, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (!res.ok) {
+    throw new Error('Unable to authorize document preview.');
+  }
+  const blob = await res.blob();
+  return URL.createObjectURL(blob);
+}

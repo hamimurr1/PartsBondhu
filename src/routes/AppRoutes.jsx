@@ -18,6 +18,15 @@ import CustomerDashboard from '../pages/CustomerDashboard';
 import MerchantDashboard from '../pages/MerchantDashboard';
 import SellerDashboard from '../pages/SellerDashboard';
 import AdminDashboard from '../pages/AdminDashboard';
+import SuperAdminDashboard from '../pages/SuperAdminDashboard';
+import ProfilePage from '../pages/Profile';
+import GaragesDiscoveryPage from '../pages/Garages';
+import GarageDetailPage from '../pages/Garages/GarageDetail';
+import MechanicsDiscoveryPage from '../pages/Mechanics';
+import MechanicDetailPage from '../pages/Mechanics/MechanicDetail';
+import BookServicePage from '../pages/BookService';
+import GarageDashboardPage from '../pages/GarageDashboard';
+import MechanicDashboardPage from '../pages/MechanicDashboard';
 import AboutPage from '../pages/About';
 import AiAssistantPage from '../pages/AiAssistant';
 
@@ -49,6 +58,11 @@ export default function AppRoutes() {
         <Route path="product/:id" element={<ProductDetailsPage />} />
         <Route path="shops" element={<ShopsPage />} />
         <Route path="shop/:shopId" element={<ShopDetailPage />} />
+        <Route path="garages" element={<GaragesDiscoveryPage />} />
+        <Route path="garages/:id" element={<GarageDetailPage />} />
+        <Route path="mechanics" element={<MechanicsDiscoveryPage />} />
+        <Route path="mechanics/:id" element={<MechanicDetailPage />} />
+        <Route path="book-service" element={<BookServicePage />} />
         <Route path="rare-parts-request" element={<RarePartsPage />} />
         <Route path="ai-assistant" element={<AiAssistantPage />} />
         <Route path="cart" element={<CartPage />} />
@@ -58,7 +72,11 @@ export default function AppRoutes() {
         <Route path="customer-dashboard" element={<CustomerDashboard />} />
         <Route path="merchant-dashboard" element={<MerchantDashboard />} />
         <Route path="seller-dashboard" element={<SellerDashboard />} />
+        <Route path="garage-dashboard" element={<GarageDashboardPage />} />
+        <Route path="mechanic-dashboard" element={<MechanicDashboardPage />} />
         <Route path="admin-dashboard" element={<AdminDashboard />} />
+        <Route path="super-admin" element={<SuperAdminDashboard />} />
+        <Route path="profile" element={<ProfilePage />} />
         <Route path="about" element={<AboutPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>

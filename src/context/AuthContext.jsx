@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { apiRequest, getStoredToken, setStoredToken } from '../services/apiClient';
 
 const AuthContext = createContext();
@@ -42,6 +42,29 @@ const DEFAULT_USERS = {
     activeListings: 6,
     isVerified: true
   },
+  garage_owner: {
+    id: 'user-004',
+    name: 'Mahmudul Hasan',
+    email: 'garage@partsbondhu.com',
+    phone: '+880 1720-112233',
+    role: 'garage_owner',
+    avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=200&q=80',
+    location: 'Mirpur 10, Dhaka',
+    garageId: 'gar-dhaka-01',
+    garageName: 'Apex Moto & Auto Precision Garage',
+    isVerified: true,
+  },
+  mechanic: {
+    id: 'user-005',
+    name: 'Ustad Abdul Karim',
+    email: 'karim.mechanic@partsbondhu.com',
+    phone: '+880 1721-334455',
+    role: 'mechanic',
+    avatar: 'https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=crop&w=200&q=80',
+    location: 'Mirpur, Dhaka',
+    mechanicId: 'mech-dhaka-01',
+    isVerified: true,
+  },
   admin: {
     id: 'admin-001',
     name: 'System Administrator',
@@ -59,26 +82,32 @@ export const AuthProvider = ({ children }) => {
     return saved ? JSON.parse(saved) : DEFAULT_USERS.customer;
   });
 
-  const [authSource, setAuthSource] = useState(() => (getStoredToken() ? 'jwt' : 'demo'));
+  const [authSource, setAuthSource] = useState(() => (getStoredToken() ? 'api' : 'demo'));
   const [toastMessage, setToastMessage] = useState(null);
 
-  useEffect(() => {
+  const refreshUser = useCallback(async () => {
     const token = getStoredToken();
-    if (!token) return;
-    apiRequest('/auth/me')
-      .then((res) => {
-        if (res?.data?.user) {
-          setUser((prev) => ({ ...(prev || {}), ...res.data.user }));
-          setAuthSource('jwt');
-        }
-      })
-      .catch((err) => {
-        if (err.status === 401) {
-          setStoredToken(null);
-          setAuthSource('demo');
-        }
-      });
+    if (!token) return null;
+    try {
+      const res = await apiRequest('/auth/me');
+      if (res?.data?.user) {
+        setUser((prev) => ({ ...(prev || {}), ...res.data.user }));
+        setAuthSource('api');
+        return res.data.user;
+      }
+    } catch (err) {
+      if (err.status === 401 || err.status === 403) {
+        setStoredToken(null);
+        setAuthSource('demo');
+        if (err.status === 403) setUser(null);
+      }
+    }
+    return null;
   }, []);
+
+  useEffect(() => {
+    refreshUser();
+  }, [refreshUser]);
 
   useEffect(() => {
     if (user) {
@@ -96,13 +125,13 @@ export const AuthProvider = ({ children }) => {
   };
 
   const login = async (role = 'customer', customData = {}) => {
-    const email = (customData.email || DEFAULT_USERS[role]?.email || '').trim();
+    const identifier = (customData.identifier || customData.email || DEFAULT_USERS[role]?.email || '').trim();
     const password = customData.password || 'password123';
 
     try {
       const res = await apiRequest('/auth/login', {
         method: 'POST',
-        body: { email, password },
+        body: { identifier, password },
       });
       if (res?.data?.token && res?.data?.user) {
         setStoredToken(res.data.token);
@@ -111,8 +140,8 @@ export const AuthProvider = ({ children }) => {
           ...res.data.user,
         };
         setUser(mergedUser);
-        setAuthSource('jwt');
-        showToast(`Signed in via JWT as ${mergedUser.name} (${mergedUser.role})`);
+        setAuthSource('api');
+        showToast(`Signed in as ${mergedUser.name} (${mergedUser.role.replace('_', ' ')})`);
         return mergedUser;
       }
     } catch (err) {
@@ -122,9 +151,10 @@ export const AuthProvider = ({ children }) => {
       }
     }
 
-    // Offline Demo Fallback when Express API is unreachable
-    const base = DEFAULT_USERS[role] || DEFAULT_USERS.customer;
-    const loggedUser = { ...base, email: email || base.email };
+    // Offline Demo Fallback when Express API is unreachable (never simulates super_admin)
+    const safeRole = role === 'super_admin' ? 'customer' : role;
+    const base = DEFAULT_USERS[safeRole] || DEFAULT_USERS.customer;
+    const loggedUser = { ...base, email: identifier || base.email };
     setUser(loggedUser);
     setAuthSource('demo');
     showToast(`Signed in (Offline Demo) as ${loggedUser.name}`);
@@ -133,23 +163,43 @@ export const AuthProvider = ({ children }) => {
 
   const register = async (userData) => {
     try {
-      const res = await apiRequest('/auth/register', {
-        method: 'POST',
-        body: {
+      let body;
+      if (userData.avatarFile) {
+        const fd = new FormData();
+        fd.append('name', userData.name || '');
+        fd.append('email', userData.email || '');
+        if (userData.phone) fd.append('phone', userData.phone);
+        fd.append('password', userData.password || '');
+        if (userData.confirmPassword !== undefined) fd.append('confirmPassword', userData.confirmPassword);
+        fd.append('role', userData.role || 'customer');
+        if (userData.shopName) fd.append('shopName', userData.shopName);
+        fd.append('location', userData.location || 'Dhaka, Bangladesh');
+        if (userData.address) fd.append('address', userData.address);
+        fd.append('avatar', userData.avatarFile);
+        body = fd;
+      } else {
+        body = {
           name: userData.name,
           email: userData.email,
           phone: userData.phone,
           password: userData.password || 'password123',
+          confirmPassword: userData.confirmPassword,
           role: userData.role || 'customer',
           shopName: userData.shopName,
           location: userData.location || 'Dhaka, Bangladesh',
-        },
+          address: userData.address || undefined,
+        };
+      }
+
+      const res = await apiRequest('/auth/register', {
+        method: 'POST',
+        body,
       });
       if (res?.data?.token && res?.data?.user) {
         setStoredToken(res.data.token);
         const created = res.data.user;
         setUser(created);
-        setAuthSource('jwt');
+        setAuthSource('api');
         showToast(`Account created cleanly! Welcome to PartsBondhu, ${created.name}`);
         return created;
       }
@@ -199,16 +249,23 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  const updateUserState = (partial) => {
+    setUser((prev) => (prev ? { ...prev, ...partial } : prev));
+  };
+
   return (
     <AuthContext.Provider
       value={{
         user,
         authSource,
         isAuthenticated: !!user,
+        isLoggedIn: !!user,
         login,
         register,
         logout,
         switchRole,
+        refreshUser,
+        updateUserState,
         showToast,
         toastMessage,
         setToastMessage

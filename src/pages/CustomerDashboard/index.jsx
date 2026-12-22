@@ -3,9 +3,10 @@ import { useSearchParams, Link } from 'react-router-dom';
 import { 
   Package, ShoppingBag, Heart, MapPin, Settings, 
   Bell, Star, LogOut, CheckCircle, Clock, Truck, 
-  ExternalLink, User, Plus, Trash2, ArrowRight 
+  ExternalLink, User, Plus, Trash2, ArrowRight, Wrench, Calendar 
 } from 'lucide-react';
 import ProductCard from '../../components/products/ProductCard';
+import ProfileManager from '../../components/profile/ProfileManager';
 import { useAuth } from '../../context/AuthContext';
 import { useMarketplace } from '../../context/MarketplaceContext';
 import { marketplaceApi } from '../../services/marketplaceApi';
@@ -39,9 +40,28 @@ export default function CustomerDashboard() {
     promotions: true,
   });
   const [complaintForm, setComplaintForm] = useState({ orderId: '', subject: '', category: 'delivery_issue', description: '' });
+  const [vehicles, setVehicles] = useState([]);
+  const [serviceBookings, setServiceBookings] = useState([]);
+  const [vehicleForm, setVehicleForm] = useState({
+    machineCategoryId: 'motorcycles',
+    brandName: '',
+    modelName: '',
+    vehicleYear: '2022',
+    registrationNo: '',
+    fuelType: 'petrol',
+    isDefault: true,
+  });
+  const [reviewForm, setReviewForm] = useState({ bookingId: '', rating: 5, comment: '' });
+
+  const loadCustomerServiceData = () => {
+    if (authSource !== 'api') return;
+    marketplaceApi.getCustomerVehicles().then((r) => r?.data?.vehicles && setVehicles(r.data.vehicles)).catch(() => {});
+    marketplaceApi.getServiceBookings().then((r) => r?.data?.bookings && setServiceBookings(r.data.bookings)).catch(() => {});
+  };
 
   useEffect(() => {
     if (authSource !== 'api') return;
+    loadCustomerServiceData();
     marketplaceApi
       .getNotificationPreferences()
       .then((res) => {
@@ -71,6 +91,53 @@ export default function CustomerDashboard() {
       } catch {
         // revert silently if network error
       }
+    }
+  };
+
+  const handleSaveVehicle = async (e) => {
+    e.preventDefault();
+    try {
+      const res = await marketplaceApi.createCustomerVehicle(vehicleForm);
+      if (res?.data?.vehicles) setVehicles(res.data.vehicles);
+      setVehicleForm({ ...vehicleForm, brandName: '', modelName: '', registrationNo: '' });
+      showToast('Vehicle added to your saved garage!');
+    } catch (err) {
+      showToast(err.message || 'Unable to save vehicle.', 'error');
+    }
+  };
+
+  const handleDeleteVehicle = async (id) => {
+    try {
+      const res = await marketplaceApi.deleteCustomerVehicle(id);
+      if (res?.data?.vehicles) setVehicles(res.data.vehicles);
+      showToast('Vehicle removed.');
+    } catch (err) {
+      showToast(err.message || 'Failed to delete vehicle.', 'error');
+    }
+  };
+
+  const handleServiceBookingUpdate = async (bookingId, payload) => {
+    try {
+      await marketplaceApi.transitionServiceBooking(bookingId, payload);
+      showToast('Service booking updated.');
+      loadCustomerServiceData();
+    } catch (err) {
+      showToast(err.message || 'Unable to update booking.', 'error');
+    }
+  };
+
+  const handleSubmitProviderReview = async (e) => {
+    e.preventDefault();
+    try {
+      await marketplaceApi.submitServiceBookingReview(reviewForm.bookingId, {
+        rating: Number(reviewForm.rating),
+        comment: reviewForm.comment,
+      });
+      showToast('Verified service review submitted!');
+      setReviewForm({ bookingId: '', rating: 5, comment: '' });
+      loadCustomerServiceData();
+    } catch (err) {
+      showToast(err.message || 'Unable to submit review.', 'error');
     }
   };
 
@@ -119,6 +186,8 @@ export default function CustomerDashboard() {
   const navItems = [
     { id: 'overview', label: 'Dashboard Overview', icon: <Package className="w-4 h-4" /> },
     { id: 'orders', label: 'My Orders', icon: <ShoppingBag className="w-4 h-4" /> },
+    { id: 'bookings', label: 'Service Bookings', icon: <Calendar className="w-4 h-4" /> },
+    { id: 'vehicles', label: 'My Vehicles', icon: <Wrench className="w-4 h-4" /> },
     { id: 'track', label: 'Track Order', icon: <Truck className="w-4 h-4" /> },
     { id: 'wishlist', label: 'Wishlist Items', icon: <Heart className="w-4 h-4" /> },
     { id: 'addresses', label: 'Saved Addresses', icon: <MapPin className="w-4 h-4" /> },
@@ -577,7 +646,132 @@ export default function CustomerDashboard() {
             </div>
           )}
 
-          {/* TAB 6 & 7: REVIEWS & SETTINGS */}
+          {/* TAB 6 & 7: SERVICE BOOKINGS, VEHICLES, REVIEWS & SETTINGS */}
+          {currentTab === 'bookings' && (
+            <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-card space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="font-heading font-black text-xl text-navy-950">My Garage &amp; Mechanic Bookings</h2>
+                  <p className="text-xs text-slate-500">Track repair progress, accept proposed appointment times, or submit verified feedback.</p>
+                </div>
+                <Link to="/book-service" className="px-4 py-2 rounded-xl bg-brand-orange text-white text-xs font-bold">
+                  + Book Service
+                </Link>
+              </div>
+
+              {reviewForm.bookingId && (
+                <form onSubmit={handleSubmitProviderReview} className="p-4 rounded-2xl bg-amber-50 border border-amber-200 space-y-3 text-xs">
+                  <p className="font-bold text-amber-900">Rate Completed Service</p>
+                  <div className="flex flex-wrap gap-2">
+                    <select value={reviewForm.rating} onChange={(e) => setReviewForm({ ...reviewForm, rating: Number(e.target.value) })} className="px-3 py-2 rounded-xl border border-amber-300 bg-white">
+                      {[5, 4, 3, 2, 1].map((n) => <option key={n} value={n}>{n} Stars</option>)}
+                    </select>
+                    <input required placeholder="Share your experience..." value={reviewForm.comment} onChange={(e) => setReviewForm({ ...reviewForm, comment: e.target.value })} className="flex-1 px-3 py-2 rounded-xl border border-amber-300 bg-white" />
+                    <button type="submit" className="px-4 py-2 rounded-xl bg-navy-900 text-white font-bold">Submit Review</button>
+                    <button type="button" onClick={() => setReviewForm({ bookingId: '', rating: 5, comment: '' })} className="px-3 py-2 rounded-xl border border-slate-300 bg-white font-bold">Cancel</button>
+                  </div>
+                </form>
+              )}
+
+              {serviceBookings.length === 0 ? (
+                <div className="p-8 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-2xl space-y-2">
+                  <p>You have not booked a garage or mechanic appointment yet.</p>
+                  <Link to="/garages" className="inline-block px-4 py-2 rounded-xl bg-navy-900 text-white font-bold">Explore Verified Garages</Link>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {serviceBookings.map((bk) => (
+                    <div key={bk.id} className="p-4 rounded-2xl border border-slate-200 space-y-2 text-xs">
+                      <div className="flex flex-wrap justify-between gap-2">
+                        <div>
+                          <span className="font-mono font-bold text-navy-950">#{bk.bookingCode}</span>
+                          <span className="ml-2 px-2 py-0.5 rounded-full bg-slate-100 text-navy-950 font-bold uppercase text-[10px]">
+                            {bk.status.replace(/_/g, ' ')}
+                          </span>
+                          <h4 className="font-bold text-sm text-navy-950 mt-1">{bk.serviceName}</h4>
+                          <p className="text-slate-500">
+                            Provider: <strong>{bk.garageName || bk.mechanicName}</strong> • Vehicle: {bk.vehicleBrand} {bk.vehicleModel}
+                          </p>
+                          {bk.assignedMechanicName && (
+                            <p className="text-emerald-700 font-semibold">Assigned Mechanic: {bk.assignedMechanicName}</p>
+                          )}
+                        </div>
+                        <div className="text-right">
+                          <p className="font-bold text-navy-950">
+                            {String(bk.scheduledDate || bk.preferredDate).slice(0, 10)} ({bk.scheduledTimeSlot || bk.preferredTimeSlot})
+                          </p>
+                          {bk.status === 'reschedule_requested' && bk.proposedDate && (
+                            <p className="text-amber-700 font-bold mt-0.5">
+                              Proposed: {String(bk.proposedDate).slice(0, 10)} ({bk.proposedTimeSlot})
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-100">
+                        {bk.status === 'reschedule_requested' && (
+                          <button type="button" onClick={() => handleServiceBookingUpdate(bk.id, { status: 'confirmed' })} className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-bold">
+                            Accept Proposed Time
+                          </button>
+                        )}
+                        {bk.status === 'accepted' && (
+                          <button type="button" onClick={() => handleServiceBookingUpdate(bk.id, { status: 'confirmed' })} className="px-3 py-1.5 rounded-lg bg-navy-900 text-white font-bold">
+                            Confirm Appointment
+                          </button>
+                        )}
+                        {['pending', 'accepted', 'reschedule_requested', 'confirmed'].includes(bk.status) && (
+                          <button type="button" onClick={() => handleServiceBookingUpdate(bk.id, { status: 'cancelled', reason: 'Cancelled by customer' })} className="px-3 py-1.5 rounded-lg bg-rose-50 text-rose-600 border border-rose-200 font-bold">
+                            Cancel Booking
+                          </button>
+                        )}
+                        {bk.status === 'completed' && !bk.hasReview && (
+                          <button type="button" onClick={() => setReviewForm({ bookingId: bk.id, rating: 5, comment: '' })} className="px-3 py-1.5 rounded-lg bg-amber-500 text-white font-bold">
+                            Leave Service Review
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {currentTab === 'vehicles' && (
+            <div className="space-y-6">
+              <form onSubmit={handleSaveVehicle} className="bg-white rounded-3xl p-6 border border-slate-200 shadow-card space-y-4 text-xs">
+                <h2 className="font-heading font-black text-xl text-navy-950">Add Vehicle to Your Saved Garage</h2>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <select value={vehicleForm.machineCategoryId} onChange={(e) => setVehicleForm({ ...vehicleForm, machineCategoryId: e.target.value })} className="px-3 py-2.5 rounded-xl border border-slate-200">
+                    <option value="motorcycles">Motorcycle</option>
+                    <option value="cars">Car / Sedan</option>
+                    <option value="commercial">Commercial / Pickup</option>
+                    <option value="tractors">Tractor</option>
+                  </select>
+                  <input required placeholder="Brand * (e.g. Yamaha, Toyota)" value={vehicleForm.brandName} onChange={(e) => setVehicleForm({ ...vehicleForm, brandName: e.target.value })} className="px-3 py-2.5 rounded-xl border border-slate-200" />
+                  <input required placeholder="Model * (e.g. FZ-S V3, Axio)" value={vehicleForm.modelName} onChange={(e) => setVehicleForm({ ...vehicleForm, modelName: e.target.value })} className="px-3 py-2.5 rounded-xl border border-slate-200" />
+                  <input type="number" placeholder="Year" value={vehicleForm.vehicleYear} onChange={(e) => setVehicleForm({ ...vehicleForm, vehicleYear: e.target.value })} className="px-3 py-2.5 rounded-xl border border-slate-200" />
+                  <input placeholder="Registration No." value={vehicleForm.registrationNo} onChange={(e) => setVehicleForm({ ...vehicleForm, registrationNo: e.target.value })} className="px-3 py-2.5 rounded-xl border border-slate-200" />
+                  <button type="submit" className="px-4 py-2.5 rounded-xl bg-navy-900 text-white font-bold">Save Vehicle</button>
+                </div>
+              </form>
+
+              <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-card space-y-3">
+                <h3 className="font-heading font-black text-base text-navy-950">Saved Vehicles ({vehicles.length})</h3>
+                {vehicles.map((v) => (
+                  <div key={v.id} className="p-4 rounded-2xl border border-slate-200 flex items-center justify-between text-xs">
+                    <div>
+                      <p className="font-bold text-navy-950">{v.brandName} {v.modelName} ({v.vehicleYear || '-'})</p>
+                      <p className="text-slate-500">{v.registrationNo || v.fuelType} • {v.machineCategoryName || v.machineCategoryId}</p>
+                    </div>
+                    <button type="button" onClick={() => handleDeleteVehicle(v.id)} className="p-2 rounded-lg text-rose-600 hover:bg-rose-50">
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           {currentTab === 'reviews' && (
             <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-card space-y-4">
               <h2 className="font-heading font-black text-xl text-navy-950">Review Eligible Purchased Parts</h2>
@@ -610,6 +804,8 @@ export default function CustomerDashboard() {
 
           {currentTab === 'settings' && (
             <div className="space-y-6">
+              <ProfileManager />
+
               <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-card space-y-4">
                 <h2 className="font-heading font-black text-xl text-navy-950">Account & Notification Preferences</h2>
                 <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600 space-y-1">
@@ -656,6 +852,8 @@ export default function CustomerDashboard() {
                     className="px-3 py-2.5 rounded-xl border border-slate-200"
                   >
                     <option value="delivery_issue">Courier / Delivery Issue</option>
+                    <option value="garage_service">Garage Service Quality</option>
+                    <option value="mechanic_conduct">Mechanic Conduct / Pricing</option>
                     <option value="damaged">Damaged Item</option>
                     <option value="counterfeit">Suspected Counterfeit</option>
                     <option value="payment">Payment / Refund</option>

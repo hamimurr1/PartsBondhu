@@ -5,6 +5,13 @@ import { writeRateLimiter } from '../middleware/rateLimit.middleware.js';
 import { AppError, sendSuccess } from '../utils/apiResponse.js';
 import { extractClientIp, logAuditAction } from '../services/audit.service.js';
 import {
+  listProvidersAdmin,
+  listServiceBookingsAdmin,
+  reviewProviderDocumentAdmin,
+  updateGarageVerificationAdmin,
+  updateMechanicVerificationAdmin,
+} from '../services/providerAdmin.service.js';
+import {
   createBannerAdmin,
   createTaxonomyItemAdmin,
   deleteBannerAdmin,
@@ -27,7 +34,7 @@ import {
 } from '../services/admin.service.js';
 
 const router = Router();
-router.use(authenticate, authorize('admin'));
+router.use(authenticate, authorize('admin', 'super_admin'));
 
 // Overview & Platform Analytics
 router.get('/overview', async (_req, res, next) => {
@@ -266,6 +273,79 @@ router.get('/audit-logs', async (_req, res, next) => {
        ORDER BY al.created_at DESC, al.id DESC LIMIT 150`
     );
     return sendSuccess(res, { data: { logs: rows } });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// Phase 5: Garage & Mechanic Verification & Service Bookings Oversight
+router.get('/providers', async (req, res, next) => {
+  try {
+    const data = await listProvidersAdmin({
+      type: req.query.type || 'all',
+      status: req.query.status || '',
+      search: req.query.search || '',
+    });
+    return sendSuccess(res, { data });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.patch('/providers/garages/:id/verification', writeRateLimiter, async (req, res, next) => {
+  try {
+    const data = await updateGarageVerificationAdmin(
+      req.params.id,
+      req.body,
+      req.user.id,
+      req.user.role,
+      extractClientIp(req)
+    );
+    return sendSuccess(res, { message: `Garage verification updated to ${data.verificationStatus}.`, data });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.patch('/providers/mechanics/:id/verification', writeRateLimiter, async (req, res, next) => {
+  try {
+    const data = await updateMechanicVerificationAdmin(
+      req.params.id,
+      req.body,
+      req.user.id,
+      req.user.role,
+      extractClientIp(req)
+    );
+    return sendSuccess(res, { message: `Mechanic verification updated to ${data.verificationStatus}.`, data });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.patch('/providers/documents/:kind/:docId', writeRateLimiter, async (req, res, next) => {
+  try {
+    const data = await reviewProviderDocumentAdmin(
+      req.params.kind,
+      req.params.docId,
+      req.body,
+      req.user.id,
+      req.user.role,
+      extractClientIp(req)
+    );
+    return sendSuccess(res, { message: `Document review set to ${data.status}.`, data });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.get('/service-bookings', async (req, res, next) => {
+  try {
+    const bookings = await listServiceBookingsAdmin({
+      status: req.query.status || '',
+      search: req.query.search || '',
+      limit: req.query.limit || 50,
+    });
+    return sendSuccess(res, { data: { bookings } });
   } catch (err) {
     return next(err);
   }

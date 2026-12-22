@@ -2,6 +2,8 @@ import { pool } from '../config/db.js';
 import { queryProducts } from '../models/product.model.js';
 import { processUploadedPartImage } from './storage.service.js';
 import { discoverShops } from './shop.service.js';
+import { discoverGarages } from './garage.service.js';
+import { discoverMechanics } from './mechanic.service.js';
 
 export function getAiProviderCapabilities() {
   const visionProvider = process.env.AI_VISION_PROVIDER && process.env.AI_VISION_PROVIDER !== 'none'
@@ -283,6 +285,80 @@ export async function handleAiChat({ message, inquiryState = {}, vehicleContext 
     year: inquiryState.year || vehicleContext.year || '',
   };
   const updated = extractSlotsFromText(message, baseline);
+  const hasServiceProviderIntent =
+    /\b(garage|mechanic|workshop|repair|service|servicing|tune.?up|mistri|mestry|breakdown|ac\s*repair|efi|scan)\b/i.test(q) ||
+    q.includes('গ্যারেজ') ||
+    q.includes('মেকানিক') ||
+    q.includes('মিস্ত্রি') ||
+    q.includes('মেরামত') ||
+    q.includes('সার্ভিসিং') ||
+    q.includes('নষ্ট');
+
+  if (hasServiceProviderIntent && !updated.partName && !updated.partNumber) {
+    const cityFilter = ['Dhaka', 'Gazipur', 'Chattogram', 'Narsingdi', 'Sylhet'].includes(updated.location)
+      ? updated.location
+      : '';
+    const areaFilter = updated.location && !cityFilter ? updated.location : '';
+
+    const [verifiedGarages, verifiedMechanics] = await Promise.all([
+      discoverGarages({
+        city: cityFilter,
+        area: areaFilter,
+        brand: updated.brand || '',
+        vehicleCategory: updated.machineType || '',
+        verifiedOnly: true,
+      }),
+      discoverMechanics({
+        city: cityFilter,
+        area: areaFilter,
+        brand: updated.brand || '',
+        vehicleCategory: updated.machineType || '',
+        availableOnly: true,
+      }),
+    ]);
+
+    const topGarages = verifiedGarages.slice(0, 3);
+    const topMechanics = verifiedMechanics.slice(0, 3);
+    const hasProviders = topGarages.length > 0 || topMechanics.length > 0;
+
+    const garLinesBn = topGarages.map(
+      (g) => `• **${g.name}** (${g.area}, ${g.city}) — ${g.services?.length || 0}টি সার্ভিস | কল: ${g.contactPhone}`
+    );
+    const mechLinesBn = topMechanics.map(
+      (m) => `• **${m.fullName}** (${m.area}, ${m.city}) — ${m.experienceYears} বছরের অভিজ্ঞতা | কল: ${m.phone}`
+    );
+    const garLinesEn = topGarages.map(
+      (g) => `• **${g.name}** (${g.area}, ${g.city}) — ${g.services?.length || 0} services | Tel: ${g.contactPhone}`
+    );
+    const mechLinesEn = topMechanics.map(
+      (m) => `• **${m.fullName}** (${m.area}, ${m.city}) — ${m.experienceYears} yrs exp | Tel: ${m.phone}`
+    );
+
+    return {
+      id: `meku-${Date.now()}`,
+      sender: 'ai',
+      isDemo: false,
+      source: 'mysql-database',
+      outcomeState: hasProviders ? 'success' : 'not-found',
+      updatedInquiry: updated,
+      textBn: hasProviders
+        ? `আমাদের ভেরিফায়েড PartsBondhu সার্ভিস নেটওয়ার্কে নিচের যাচাইকৃত গ্যারেজ ও মেকানিক পাওয়া গেছে:\n\n${[...garLinesBn, ...mechLinesBn].join('\n')}`
+        : 'এই মুহূর্তে আপনার নির্দিষ্ট ফিল্টার অনুযায়ী কোনো ভেরিফায়েড গ্যারেজ বা মেকানিক পাওয়া যায়নি। সব ভেরিফায়েড গ্যারেজ ও মেকানিক ব্রাউজ করুন।',
+      textEn: hasProviders
+        ? `Here are verified garages & mechanics directly from the live PartsBondhu Service Network:\n\n${[...garLinesEn, ...mechLinesEn].join('\n')}`
+        : 'No verified garages or mechanics matched those exact filters right now. Explore all approved service providers below.',
+      recommendedGarages: topGarages,
+      recommendedMechanics: topMechanics,
+      recommendedProducts: [],
+      suggestedActions: [
+        { label: isBangla ? 'ভেরিফায়েড গ্যারেজ দেখুন' : 'Browse Verified Garages', to: '/garages' },
+        { label: isBangla ? 'মেকানিক খুঁজুন' : 'Find a Mechanic', to: '/mechanics' },
+        { label: isBangla ? 'সার্ভিস বুক করুন' : 'Book a Service', to: '/book-service' },
+      ],
+      time: timestamp,
+    };
+  }
+
   const hasShopIntent =
     q.includes('shop') || q.includes('dokan') || q.includes('kothay') || q.includes('hub') ||
     q.includes('দোকান') || q.includes('কোথায়') || q.includes('কোথায়') || q.includes('হাব');

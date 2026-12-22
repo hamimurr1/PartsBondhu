@@ -43,7 +43,7 @@ test('2. Auth registration, login, /me, logout & RBAC work cleanly without leaki
       name: 'Test Garage Buyer',
       email: uniqueEmail,
       password: 'password123',
-      phone: '+8801700001122',
+      phone: `+88017${String(Date.now()).slice(-8)}`,
       role: 'customer',
       location: 'Dhaka',
     }),

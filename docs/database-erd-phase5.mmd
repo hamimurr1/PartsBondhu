@@ -1,0 +1,719 @@
+erDiagram
+  addresses {
+    int_unsigned id PK
+    varchar user_id FK
+    varchar label
+    varchar recipient_name
+    varchar phone
+    varchar city
+    varchar street_address
+    tinyint is_default
+    timestamp created_at
+    timestamp updated_at
+  }
+  audit_logs {
+    bigint_unsigned id PK
+    varchar actor_user_id
+    varchar actor_role
+    varchar action
+    varchar entity_type
+    varchar entity_id
+    varchar ip_address
+    longtext details_json
+    timestamp created_at
+  }
+  banners {
+    varchar id PK
+    varchar title
+    varchar title_bn
+    varchar subtitle
+    varchar badge_text
+    varchar cta_label
+    varchar cta_link
+    varchar image_url
+    enum placement
+    tinyint is_active
+    smallint sort_order
+    varchar created_by
+    timestamp created_at
+    timestamp updated_at
+  }
+  carts {
+    int_unsigned id PK
+    varchar user_id FK
+    timestamp created_at
+    timestamp updated_at
+  }
+  cart_items {
+    int_unsigned id PK
+    int_unsigned cart_id FK
+    varchar product_id FK
+    int_unsigned quantity
+    timestamp created_at
+    timestamp updated_at
+  }
+  complaints {
+    varchar id PK
+    varchar user_id FK
+    varchar order_id
+    varchar product_id
+    varchar subject
+    text description
+    enum category
+    enum status
+    varchar admin_notes
+    varchar resolved_by
+    timestamp resolved_at
+    timestamp created_at
+    timestamp updated_at
+  }
+  courier_partners {
+    varchar id PK
+    varchar name
+    varchar code UK
+    varchar coverage_area
+    enum provider_type
+    decimal base_fee_dhaka
+    decimal base_fee_outside
+    varchar estimated_days
+    varchar contact_phone
+    tinyint is_active
+    longtext config_json
+    timestamp created_at
+    timestamp updated_at
+  }
+  customer_vehicles {
+    varchar id PK
+    varchar user_id FK
+    varchar machine_category_id FK
+    varchar brand_id FK
+    varchar brand_name
+    varchar model_name
+    smallint_unsigned vehicle_year
+    varchar registration_no
+    enum fuel_type
+    int_unsigned mileage_km
+    varchar notes
+    tinyint is_default
+    timestamp created_at
+    timestamp updated_at
+  }
+  database_backups {
+    varchar id PK
+    varchar filename
+    bigint_unsigned file_size_bytes
+    varchar checksum_sha256
+    int_unsigned table_count
+    bigint_unsigned total_rows
+    varchar backup_method
+    enum status
+    timestamp verified_at
+    varchar created_by
+    varchar notes
+    timestamp created_at
+  }
+  device_tokens {
+    bigint_unsigned id PK
+    varchar user_id FK
+    varchar token UK
+    enum platform
+    tinyint is_active
+    timestamp created_at
+    timestamp updated_at
+  }
+  garages {
+    varchar id PK
+    varchar owner_user_id FK
+    varchar name
+    varchar slug UK
+    text description
+    varchar logo_url
+    varchar cover_image_url
+    varchar contact_phone
+    varchar contact_email
+    varchar address
+    varchar city
+    varchar area
+    varchar service_area_id FK
+    decimal latitude
+  }
+  garage_mechanic_memberships {
+    varchar id PK
+    varchar garage_id FK
+    varchar mechanic_id FK
+    varchar invited_by_user_id FK
+    varchar role_title
+    enum status
+    varchar invitation_note
+    timestamp responded_at
+    timestamp created_at
+    timestamp updated_at
+  }
+  garage_services {
+    varchar id PK
+    varchar garage_id FK
+    varchar category_id FK
+    varchar machine_category_id FK
+    varchar service_name
+    varchar description
+    enum pricing_type
+    decimal price
+    smallint_unsigned estimated_duration_mins
+    tinyint is_available
+    timestamp created_at
+    timestamp updated_at
+  }
+  garage_verification_documents {
+    varchar id PK
+    varchar garage_id FK
+    varchar uploaded_by FK
+    enum doc_type
+    varchar title
+    varchar file_url
+    varchar file_mime
+    enum status
+    varchar review_notes
+    varchar reviewed_by FK
+    timestamp reviewed_at
+    timestamp created_at
+    timestamp updated_at
+  }
+  individual_sellers {
+    varchar id PK
+    varchar user_id FK
+    varchar display_name
+    varchar city
+    varchar area
+    varchar phone
+    text bio
+    tinyint nid_verified
+    enum approval_status
+    decimal rating
+    int_unsigned active_listings
+    timestamp created_at
+    timestamp updated_at
+  }
+  inventory {
+    int_unsigned id PK
+    varchar product_id FK
+    varchar sku UK
+    int_unsigned stock_quantity
+    int_unsigned low_stock_threshold
+    tinyint in_stock
+    varchar warehouse_location
+    timestamp created_at
+    timestamp updated_at
+  }
+  inventory_movements {
+    bigint_unsigned id PK
+    varchar product_id FK
+    varchar actor_user_id
+    enum movement_type
+    int quantity_change
+    int previous_quantity
+    int new_quantity
+    varchar reference_type
+    varchar reference_id
+    varchar note
+    timestamp created_at
+  }
+  machine_brands {
+    varchar id PK
+    varchar machine_category_id FK
+    varchar name
+    varchar slug
+    varchar origin_country
+    timestamp created_at
+    timestamp updated_at
+  }
+  machine_categories {
+    varchar id PK
+    varchar name
+    varchar name_bn
+    varchar description
+    varchar icon
+    varchar image_url
+    int_unsigned product_count
+    timestamp created_at
+    timestamp updated_at
+  }
+  machine_models {
+    int_unsigned id PK
+    varchar brand_id FK
+    varchar name
+    varchar slug
+    smallint_unsigned year_start
+    smallint_unsigned year_end
+    timestamp created_at
+    timestamp updated_at
+  }
+  mechanics {
+    varchar id PK
+    varchar user_id FK
+    varchar full_name
+    varchar profile_photo_url
+    varchar headline
+    text bio
+    tinyint_unsigned experience_years
+    varchar phone
+    varchar city
+    varchar area
+    varchar service_area_id FK
+    decimal latitude
+    decimal longitude
+    longtext supported_categories_json
+  }
+  mechanic_availability {
+    bigint_unsigned id PK
+    varchar mechanic_id FK
+    tinyint_unsigned day_of_week
+    time start_time
+    time end_time
+    tinyint is_available
+    timestamp created_at
+    timestamp updated_at
+  }
+  mechanic_skills {
+    varchar id PK
+    varchar mechanic_id FK
+    varchar category_id FK
+    varchar skill_name
+    enum proficiency_level
+    tinyint_unsigned years_experience
+    enum pricing_type
+    decimal base_fee
+    timestamp created_at
+    timestamp updated_at
+  }
+  mechanic_verification_documents {
+    varchar id PK
+    varchar mechanic_id FK
+    varchar uploaded_by FK
+    enum doc_type
+    varchar title
+    varchar file_url
+    varchar file_mime
+    enum status
+    varchar review_notes
+    varchar reviewed_by FK
+    timestamp reviewed_at
+    timestamp created_at
+    timestamp updated_at
+  }
+  merchants {
+    varchar id PK
+    varchar user_id FK
+    varchar shop_name
+    varchar shop_name_bn
+    varchar specialty
+    varchar city
+    varchar address
+    varchar location_label
+    decimal latitude
+    decimal longitude
+    varchar phone
+    varchar trade_license_no
+    varchar image_url
+    varchar cover_image_url
+  }
+  notifications {
+    varchar id PK
+    varchar user_id FK
+    enum type
+    varchar title
+    varchar message
+    varchar link_url
+    varchar reference_type
+    varchar reference_id
+    tinyint is_read
+    timestamp read_at
+    longtext channel_status_json
+    timestamp created_at
+  }
+  notification_preferences {
+    varchar user_id PK
+    tinyint in_app_enabled
+    tinyint email_enabled
+    tinyint push_enabled
+    tinyint order_updates
+    tinyint payment_updates
+    tinyint rare_offer_alerts
+    tinyint promotions
+    timestamp updated_at
+  }
+  orders {
+    varchar id PK
+    varchar user_id FK
+    decimal subtotal
+    decimal delivery_fee
+    decimal total_amount
+    enum status
+    varchar payment_method
+    enum payment_status
+    varchar delivery_address
+    varchar delivery_method
+    varchar shipping_city
+    varchar recipient_name
+    varchar recipient_phone
+    varchar notes
+  }
+  order_items {
+    int_unsigned id PK
+    varchar order_id FK
+    varchar product_id FK
+    varchar merchant_id
+    varchar seller_user_id
+    varchar product_name
+    varchar part_number
+    decimal unit_price
+    int_unsigned quantity
+    enum item_status
+    timestamp created_at
+    timestamp updated_at
+  }
+  order_status_history {
+    bigint_unsigned id PK
+    varchar order_id FK
+    varchar status
+    varchar note
+    varchar actor_user_id
+    timestamp created_at
+  }
+  password_reset_tokens {
+    bigint_unsigned id PK
+    varchar user_id FK
+    varchar token_hash UK
+    timestamp expires_at
+    timestamp used_at
+    varchar requested_ip
+    timestamp created_at
+  }
+  payment_transactions {
+    varchar id PK
+    varchar order_id FK
+    varchar user_id FK
+    enum method
+    enum provider_mode
+    decimal amount
+    varchar currency
+    enum status
+    varchar gateway_ref
+    varchar account_masked
+    timestamp verified_at
+    longtext metadata_json
+    timestamp created_at
+    timestamp updated_at
+  }
+  platform_settings {
+    varchar id PK
+    varchar platform_name
+    tinyint maintenance_mode
+    varchar maintenance_message
+    decimal commission_rate
+    tinyint allow_merchant_registration
+    tinyint allow_seller_registration
+    varchar updated_by
+    timestamp updated_at
+  }
+  products {
+    varchar id PK
+    varchar seller_user_id FK
+    varchar merchant_id FK
+    varchar machine_category_id FK
+    varchar brand_id FK
+    varchar product_category_id FK
+    varchar primary_model
+    varchar name
+    varchar name_bn
+    varchar part_number
+    enum condition_type
+    varchar condition_description
+    decimal price
+    decimal original_price
+  }
+  product_categories {
+    varchar id PK
+    varchar name
+    varchar name_bn
+    varchar icon
+    int_unsigned parts_count
+    timestamp created_at
+    timestamp updated_at
+  }
+  product_compatibility {
+    int_unsigned id PK
+    varchar product_id FK
+    varchar brand_name
+    varchar model_name
+    smallint_unsigned year_from
+    smallint_unsigned year_to
+    varchar fitment_notes
+    tinyint is_verified
+    timestamp created_at
+    timestamp updated_at
+  }
+  product_images {
+    int_unsigned id PK
+    varchar product_id FK
+    varchar image_url
+    tinyint is_primary
+    smallint_unsigned sort_order
+    timestamp created_at
+    timestamp updated_at
+  }
+  provider_reviews {
+    bigint_unsigned id PK
+    varchar booking_id FK
+    varchar customer_user_id FK
+    varchar garage_id FK
+    varchar mechanic_id FK
+    tinyint_unsigned rating
+    text comment
+    enum status
+    timestamp created_at
+    timestamp updated_at
+  }
+  provider_service_categories {
+    varchar id PK
+    varchar slug UK
+    varchar name
+    varchar name_bn
+    varchar description
+    varchar machine_category_id FK
+    varchar icon
+    tinyint is_active
+    timestamp created_at
+    timestamp updated_at
+  }
+  rare_part_requests {
+    varchar id PK
+    varchar user_id FK
+    varchar customer_name
+    varchar customer_city
+    varchar customer_phone
+    varchar machine_type
+    varchar brand
+    varchar model
+    varchar part_name
+    varchar part_number
+    text description
+    varchar reference_image_url
+    enum status
+    timestamp created_at
+  }
+  reviews {
+    int_unsigned id PK
+    varchar product_id FK
+    varchar user_id FK
+    varchar order_id
+    tinyint_unsigned rating
+    text comment
+    enum status
+    tinyint is_verified_purchase
+    timestamp created_at
+    timestamp updated_at
+  }
+  seller_offers {
+    varchar id PK
+    varchar request_id FK
+    varchar merchant_id FK
+    varchar seller_user_id
+    varchar seller_name
+    decimal price
+    varchar availability
+    varchar delivery_days
+    varchar condition_notes
+    enum status
+    timestamp created_at
+    timestamp updated_at
+  }
+  service_areas {
+    varchar id PK
+    varchar city
+    varchar area_name
+    varchar zone_label
+    decimal latitude
+    decimal longitude
+    tinyint is_active
+    timestamp created_at
+    timestamp updated_at
+  }
+  service_bookings {
+    varchar id PK
+    varchar booking_code UK
+    varchar customer_user_id FK
+    enum provider_type
+    varchar garage_id FK
+    varchar mechanic_id FK
+    varchar assigned_mechanic_id FK
+    varchar garage_service_id FK
+    varchar mechanic_skill_id FK
+    varchar service_name_snapshot
+    enum pricing_type_snapshot
+    decimal quoted_price
+    varchar customer_vehicle_id FK
+    varchar vehicle_type
+  }
+  service_booking_status_history {
+    bigint_unsigned id PK
+    varchar booking_id FK
+    varchar from_status
+    varchar to_status
+    varchar actor_user_id FK
+    varchar actor_role
+    varchar note
+    timestamp created_at
+  }
+  shipments {
+    varchar id PK
+    varchar order_id FK
+    varchar courier_partner_id FK
+    varchar tracking_number UK
+    enum provider_mode
+    enum status
+    date estimated_delivery_date
+    timestamp dispatched_at
+    timestamp delivered_at
+    varchar failure_reason
+    enum return_status
+    varchar recipient_name
+    varchar recipient_city
+    varchar delivery_address
+  }
+  shipment_events {
+    bigint_unsigned id PK
+    varchar shipment_id FK
+    varchar status
+    varchar location
+    varchar description
+    varchar actor_user_id
+    timestamp created_at
+  }
+  shipping_configs {
+    varchar id PK
+    decimal dhaka_base_fee
+    decimal outside_dhaka_fee
+    decimal express_bus_fee
+    decimal pickup_fee
+    decimal free_shipping_threshold
+    varchar updated_by
+    timestamp updated_at
+  }
+  users {
+    varchar id PK
+    varchar name
+    varchar email UK
+    varchar phone
+    varchar normalized_phone
+    varchar password_hash
+    enum role
+    varchar avatar_url
+    varchar location
+    tinyint is_verified
+    tinyint is_active
+    timestamp last_login_at
+    varchar suspended_reason
+    timestamp suspended_at
+  }
+  user_profiles {
+    int_unsigned id PK
+    varchar user_id FK
+    varchar bio
+    enum preferred_language
+    varchar default_vehicle_brand
+    varchar default_vehicle_model
+    timestamp created_at
+    timestamp updated_at
+  }
+  wishlists {
+    int_unsigned id PK
+    varchar user_id FK
+    timestamp created_at
+    timestamp updated_at
+  }
+  wishlist_items {
+    int_unsigned id PK
+    int_unsigned wishlist_id FK
+    varchar product_id FK
+    timestamp created_at
+    timestamp updated_at
+  }
+  users ||--o{ addresses : "user_id"
+  users ||--o{ carts : "user_id"
+  carts ||--o{ cart_items : "cart_id"
+  products ||--o{ cart_items : "product_id"
+  users ||--o{ complaints : "user_id"
+  machine_brands ||--o{ customer_vehicles : "brand_id"
+  machine_categories ||--o{ customer_vehicles : "machine_category_id"
+  users ||--o{ customer_vehicles : "user_id"
+  users ||--o{ device_tokens : "user_id"
+  users ||--o{ garages : "owner_user_id"
+  service_areas ||--o{ garages : "service_area_id"
+  users ||--o{ garages : "verified_by"
+  garages ||--o{ garage_mechanic_memberships : "garage_id"
+  users ||--o{ garage_mechanic_memberships : "invited_by_user_id"
+  mechanics ||--o{ garage_mechanic_memberships : "mechanic_id"
+  provider_service_categories ||--o{ garage_services : "category_id"
+  garages ||--o{ garage_services : "garage_id"
+  machine_categories ||--o{ garage_services : "machine_category_id"
+  garages ||--o{ garage_verification_documents : "garage_id"
+  users ||--o{ garage_verification_documents : "reviewed_by"
+  users ||--o{ garage_verification_documents : "uploaded_by"
+  users ||--o{ individual_sellers : "user_id"
+  products ||--o{ inventory : "product_id"
+  products ||--o{ inventory_movements : "product_id"
+  machine_categories ||--o{ machine_brands : "machine_category_id"
+  machine_brands ||--o{ machine_models : "brand_id"
+  service_areas ||--o{ mechanics : "service_area_id"
+  users ||--o{ mechanics : "user_id"
+  users ||--o{ mechanics : "verified_by"
+  mechanics ||--o{ mechanic_availability : "mechanic_id"
+  provider_service_categories ||--o{ mechanic_skills : "category_id"
+  mechanics ||--o{ mechanic_skills : "mechanic_id"
+  mechanics ||--o{ mechanic_verification_documents : "mechanic_id"
+  users ||--o{ mechanic_verification_documents : "reviewed_by"
+  users ||--o{ mechanic_verification_documents : "uploaded_by"
+  users ||--o{ merchants : "user_id"
+  users ||--o{ notifications : "user_id"
+  users ||--o{ notification_preferences : "user_id"
+  users ||--o{ orders : "user_id"
+  orders ||--o{ order_items : "order_id"
+  products ||--o{ order_items : "product_id"
+  orders ||--o{ order_status_history : "order_id"
+  users ||--o{ password_reset_tokens : "user_id"
+  orders ||--o{ payment_transactions : "order_id"
+  users ||--o{ payment_transactions : "user_id"
+  machine_brands ||--o{ products : "brand_id"
+  machine_categories ||--o{ products : "machine_category_id"
+  merchants ||--o{ products : "merchant_id"
+  product_categories ||--o{ products : "product_category_id"
+  users ||--o{ products : "seller_user_id"
+  products ||--o{ product_compatibility : "product_id"
+  products ||--o{ product_images : "product_id"
+  service_bookings ||--o{ provider_reviews : "booking_id"
+  users ||--o{ provider_reviews : "customer_user_id"
+  garages ||--o{ provider_reviews : "garage_id"
+  mechanics ||--o{ provider_reviews : "mechanic_id"
+  machine_categories ||--o{ provider_service_categories : "machine_category_id"
+  users ||--o{ rare_part_requests : "user_id"
+  products ||--o{ reviews : "product_id"
+  users ||--o{ reviews : "user_id"
+  merchants ||--o{ seller_offers : "merchant_id"
+  rare_part_requests ||--o{ seller_offers : "request_id"
+  mechanics ||--o{ service_bookings : "assigned_mechanic_id"
+  users ||--o{ service_bookings : "cancelled_by_user_id"
+  users ||--o{ service_bookings : "customer_user_id"
+  customer_vehicles ||--o{ service_bookings : "customer_vehicle_id"
+  garages ||--o{ service_bookings : "garage_id"
+  garage_services ||--o{ service_bookings : "garage_service_id"
+  mechanics ||--o{ service_bookings : "mechanic_id"
+  mechanic_skills ||--o{ service_bookings : "mechanic_skill_id"
+  users ||--o{ service_booking_status_history : "actor_user_id"
+  service_bookings ||--o{ service_booking_status_history : "booking_id"
+  courier_partners ||--o{ shipments : "courier_partner_id"
+  orders ||--o{ shipments : "order_id"
+  shipments ||--o{ shipment_events : "shipment_id"
+  users ||--o{ user_profiles : "user_id"
+  users ||--o{ wishlists : "user_id"
+  products ||--o{ wishlist_items : "product_id"
+  wishlists ||--o{ wishlist_items : "wishlist_id"

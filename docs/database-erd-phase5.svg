@@ -1,0 +1,632 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1468" height="3032" viewBox="0 0 1468 3032" font-family="Inter, Segoe UI, Arial, sans-serif">
+<rect width="100%" height="100%" fill="#F3F5F8"/>
+<rect x="0" y="0" width="1468" height="90" fill="#14213D"/>
+<text x="40" y="38" fill="#FFFFFF" font-size="22" font-weight="700">PartsBondhu Actual Database ERD — Phases 1 to 5</text>
+<text x="40" y="64" fill="#AEBBCB" font-size="13">52 InnoDB Tables | 79 Enforced Foreign Keys | Red Headers = Phase 5 Garage &amp; Mechanic Service Network (14 tables)</text>
+<line x1="912" y1="1421.5" x2="200" y2="214.5" stroke="#C92A2A" stroke-opacity="0.16" stroke-width="1.5" stroke-dasharray="4 3"/>
+<line x1="1268" y1="1540.5" x2="200" y2="214.5" stroke="#C92A2A" stroke-opacity="0.16" stroke-width="1.5" stroke-dasharray="4 3"/>
+<line x1="200" y1="2849.5" x2="200" y2="214.5" stroke="#C92A2A" stroke-opacity="0.16" stroke-width="1.5" stroke-dasharray="4 3"/>
+<line x1="200" y1="2849.5" x2="556" y2="214.5" stroke="#C92A2A" stroke-opacity="0.16" stroke-width="1.5" stroke-dasharray="4 3"/>
+<line x1="1268" y1="656.5" x2="556" y2="214.5" stroke="#C92A2A" stroke-opacity="0.16" stroke-width="1.5" stroke-dasharray="4 3"/>
+<line x1="200" y1="2849.5" x2="556" y2="214.5" stroke="#C92A2A" stroke-opacity="0.16" stroke-width="1.5" stroke-dasharray="4 3"/>
+<line x1="556" y1="214.5" x2="912" y2="214.5" stroke="#C92A2A" stroke-opacity="0.16" stroke-width="1.5" stroke-dasharray="4 3"/>
+<line x1="200" y1="2849.5" x2="912" y2="214.5" stroke="#C92A2A" stroke-opacity="0.16" stroke-width="1.5" stroke-dasharray="4 3"/>
+<line x1="556" y1="435.5" x2="912" y2="214.5" stroke="#C92A2A" stroke-opacity="0.16" stroke-width="1.5" stroke-dasharray="4 3"/>
+<line x1="912" y1="639.5" x2="1268" y2="214.5" stroke="#C92A2A" stroke-opacity="0.16" stroke-width="1.5" stroke-dasharray="4 3"/>
+<line x1="556" y1="214.5" x2="1268" y2="214.5" stroke="#C92A2A" stroke-opacity="0.16" stroke-width="1.5" stroke-dasharray="4 3"/>
+<line x1="1268" y1="1540.5" x2="1268" y2="214.5" stroke="#C92A2A" stroke-opacity="0.16" stroke-width="1.5" stroke-dasharray="4 3"/>
+<line x1="556" y1="214.5" x2="200" y2="435.5" stroke="#C92A2A" stroke-opacity="0.16" stroke-width="1.5" stroke-dasharray="4 3"/>
+<line x1="200" y1="2849.5" x2="200" y2="435.5" stroke="#C92A2A" stroke-opacity="0.16" stroke-width="1.5" stroke-dasharray="4 3"/>
+<line x1="200" y1="2849.5" x2="200" y2="435.5" stroke="#C92A2A" stroke-opacity="0.16" stroke-width="1.5" stroke-dasharray="4 3"/>
+<line x1="1268" y1="656.5" x2="556" y2="435.5" stroke="#C92A2A" stroke-opacity="0.16" stroke-width="1.5" stroke-dasharray="4 3"/>
+<line x1="200" y1="2849.5" x2="556" y2="435.5" stroke="#C92A2A" stroke-opacity="0.16" stroke-width="1.5" stroke-dasharray="4 3"/>
+<line x1="200" y1="2849.5" x2="556" y2="435.5" stroke="#C92A2A" stroke-opacity="0.16" stroke-width="1.5" stroke-dasharray="4 3"/>
+<line x1="556" y1="435.5" x2="912" y2="427" stroke="#C92A2A" stroke-opacity="0.16" stroke-width="1.5" stroke-dasharray="4 3"/>
+<line x1="912" y1="639.5" x2="1268" y2="435.5" stroke="#C92A2A" stroke-opacity="0.16" stroke-width="1.5" stroke-dasharray="4 3"/>
+<line x1="556" y1="435.5" x2="1268" y2="435.5" stroke="#C92A2A" stroke-opacity="0.16" stroke-width="1.5" stroke-dasharray="4 3"/>
+<line x1="556" y1="435.5" x2="200" y2="656.5" stroke="#C92A2A" stroke-opacity="0.16" stroke-width="1.5" stroke-dasharray="4 3"/>
+<line x1="200" y1="2849.5" x2="200" y2="656.5" stroke="#C92A2A" stroke-opacity="0.16" stroke-width="1.5" stroke-dasharray="4 3"/>
+<line x1="200" y1="2849.5" x2="200" y2="656.5" stroke="#C92A2A" stroke-opacity="0.16" stroke-width="1.5" stroke-dasharray="4 3"/>
+<line x1="200" y1="877.5" x2="556" y2="656.5" stroke="#C92A2A" stroke-opacity="0.16" stroke-width="1.5" stroke-dasharray="4 3"/>
+<line x1="200" y1="2849.5" x2="556" y2="656.5" stroke="#C92A2A" stroke-opacity="0.16" stroke-width="1.5" stroke-dasharray="4 3"/>
+<line x1="556" y1="214.5" x2="556" y2="656.5" stroke="#C92A2A" stroke-opacity="0.16" stroke-width="1.5" stroke-dasharray="4 3"/>
+<line x1="556" y1="435.5" x2="556" y2="656.5" stroke="#C92A2A" stroke-opacity="0.16" stroke-width="1.5" stroke-dasharray="4 3"/>
+<line x1="1268" y1="1540.5" x2="912" y2="639.5" stroke="#C92A2A" stroke-opacity="0.16" stroke-width="1.5" stroke-dasharray="4 3"/>
+<line x1="556" y1="435.5" x2="200" y2="877.5" stroke="#C92A2A" stroke-opacity="0.16" stroke-width="1.5" stroke-dasharray="4 3"/>
+<line x1="200" y1="2849.5" x2="200" y2="877.5" stroke="#C92A2A" stroke-opacity="0.16" stroke-width="1.5" stroke-dasharray="4 3"/>
+<line x1="200" y1="2849.5" x2="200" y2="877.5" stroke="#C92A2A" stroke-opacity="0.16" stroke-width="1.5" stroke-dasharray="4 3"/>
+<line x1="200" y1="214.5" x2="200" y2="877.5" stroke="#C92A2A" stroke-opacity="0.16" stroke-width="1.5" stroke-dasharray="4 3"/>
+<line x1="556" y1="214.5" x2="200" y2="877.5" stroke="#C92A2A" stroke-opacity="0.16" stroke-width="1.5" stroke-dasharray="4 3"/>
+<line x1="1268" y1="214.5" x2="200" y2="877.5" stroke="#C92A2A" stroke-opacity="0.16" stroke-width="1.5" stroke-dasharray="4 3"/>
+<line x1="556" y1="435.5" x2="200" y2="877.5" stroke="#C92A2A" stroke-opacity="0.16" stroke-width="1.5" stroke-dasharray="4 3"/>
+<line x1="1268" y1="435.5" x2="200" y2="877.5" stroke="#C92A2A" stroke-opacity="0.16" stroke-width="1.5" stroke-dasharray="4 3"/>
+<line x1="200" y1="2849.5" x2="556" y2="869" stroke="#C92A2A" stroke-opacity="0.16" stroke-width="1.5" stroke-dasharray="4 3"/>
+<line x1="200" y1="877.5" x2="556" y2="869" stroke="#C92A2A" stroke-opacity="0.16" stroke-width="1.5" stroke-dasharray="4 3"/>
+<rect x="40" y="116" width="320" height="197" rx="10" fill="#FFFFFF" stroke="#AEBBCB" stroke-width="1.2"/>
+<path d="M50,116 h300 a10,10 0 0 1 10,10 v20 h-320 v-20 a10,10 0 0 1 10,-10 z" fill="#C92A2A"/>
+<text x="52" y="136" fill="#FFFFFF" font-size="12" font-weight="700">customer_vehicles [P5]</text>
+<text x="52" y="162" fill="#C92A2A" font-size="11" font-family="Consolas, monospace">varchar id PK</text>
+<text x="52" y="179" fill="#1D4ED8" font-size="11" font-family="Consolas, monospace">varchar user_id FK</text>
+<text x="52" y="196" fill="#1D4ED8" font-size="11" font-family="Consolas, monospace">varchar machine_category_id FK</text>
+<text x="52" y="213" fill="#1D4ED8" font-size="11" font-family="Consolas, monospace">varchar brand_id FK</text>
+<text x="52" y="230" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar brand_name</text>
+<text x="52" y="247" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar model_name</text>
+<text x="52" y="264" fill="#182235" font-size="11" font-family="Consolas, monospace">smallint_unsigned vehicle_year</text>
+<text x="52" y="281" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar registration_no</text>
+<text x="52" y="298" fill="#182235" font-size="11" font-family="Consolas, monospace">enum fuel_type</text>
+<rect x="396" y="116" width="320" height="197" rx="10" fill="#FFFFFF" stroke="#AEBBCB" stroke-width="1.2"/>
+<path d="M406,116 h300 a10,10 0 0 1 10,10 v20 h-320 v-20 a10,10 0 0 1 10,-10 z" fill="#C92A2A"/>
+<text x="408" y="136" fill="#FFFFFF" font-size="12" font-weight="700">garages [P5]</text>
+<text x="408" y="162" fill="#C92A2A" font-size="11" font-family="Consolas, monospace">varchar id PK</text>
+<text x="408" y="179" fill="#1D4ED8" font-size="11" font-family="Consolas, monospace">varchar owner_user_id FK</text>
+<text x="408" y="196" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar name</text>
+<text x="408" y="213" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar slug UK</text>
+<text x="408" y="230" fill="#182235" font-size="11" font-family="Consolas, monospace">text description</text>
+<text x="408" y="247" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar logo_url</text>
+<text x="408" y="264" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar cover_image_url</text>
+<text x="408" y="281" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar contact_phone</text>
+<text x="408" y="298" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar contact_email</text>
+<rect x="752" y="116" width="320" height="197" rx="10" fill="#FFFFFF" stroke="#AEBBCB" stroke-width="1.2"/>
+<path d="M762,116 h300 a10,10 0 0 1 10,10 v20 h-320 v-20 a10,10 0 0 1 10,-10 z" fill="#C92A2A"/>
+<text x="764" y="136" fill="#FFFFFF" font-size="12" font-weight="700">garage_mechanic_memberships [P5]</text>
+<text x="764" y="162" fill="#C92A2A" font-size="11" font-family="Consolas, monospace">varchar id PK</text>
+<text x="764" y="179" fill="#1D4ED8" font-size="11" font-family="Consolas, monospace">varchar garage_id FK</text>
+<text x="764" y="196" fill="#1D4ED8" font-size="11" font-family="Consolas, monospace">varchar mechanic_id FK</text>
+<text x="764" y="213" fill="#1D4ED8" font-size="11" font-family="Consolas, monospace">varchar invited_by_user_id FK</text>
+<text x="764" y="230" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar role_title</text>
+<text x="764" y="247" fill="#182235" font-size="11" font-family="Consolas, monospace">enum status</text>
+<text x="764" y="264" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar invitation_note</text>
+<text x="764" y="281" fill="#182235" font-size="11" font-family="Consolas, monospace">timestamp responded_at</text>
+<text x="764" y="298" fill="#182235" font-size="11" font-family="Consolas, monospace">timestamp created_at</text>
+<rect x="1108" y="116" width="320" height="197" rx="10" fill="#FFFFFF" stroke="#AEBBCB" stroke-width="1.2"/>
+<path d="M1118,116 h300 a10,10 0 0 1 10,10 v20 h-320 v-20 a10,10 0 0 1 10,-10 z" fill="#C92A2A"/>
+<text x="1120" y="136" fill="#FFFFFF" font-size="12" font-weight="700">garage_services [P5]</text>
+<text x="1120" y="162" fill="#C92A2A" font-size="11" font-family="Consolas, monospace">varchar id PK</text>
+<text x="1120" y="179" fill="#1D4ED8" font-size="11" font-family="Consolas, monospace">varchar garage_id FK</text>
+<text x="1120" y="196" fill="#1D4ED8" font-size="11" font-family="Consolas, monospace">varchar category_id FK</text>
+<text x="1120" y="213" fill="#1D4ED8" font-size="11" font-family="Consolas, monospace">varchar machine_category_id FK</text>
+<text x="1120" y="230" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar service_name</text>
+<text x="1120" y="247" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar description</text>
+<text x="1120" y="264" fill="#182235" font-size="11" font-family="Consolas, monospace">enum pricing_type</text>
+<text x="1120" y="281" fill="#182235" font-size="11" font-family="Consolas, monospace">decimal price</text>
+<text x="1120" y="298" fill="#182235" font-size="11" font-family="Consolas, monospace">smallint_unsigned estimated_duration_mins</text>
+<rect x="40" y="337" width="320" height="197" rx="10" fill="#FFFFFF" stroke="#AEBBCB" stroke-width="1.2"/>
+<path d="M50,337 h300 a10,10 0 0 1 10,10 v20 h-320 v-20 a10,10 0 0 1 10,-10 z" fill="#C92A2A"/>
+<text x="52" y="357" fill="#FFFFFF" font-size="12" font-weight="700">garage_verification_documents [P5]</text>
+<text x="52" y="383" fill="#C92A2A" font-size="11" font-family="Consolas, monospace">varchar id PK</text>
+<text x="52" y="400" fill="#1D4ED8" font-size="11" font-family="Consolas, monospace">varchar garage_id FK</text>
+<text x="52" y="417" fill="#1D4ED8" font-size="11" font-family="Consolas, monospace">varchar uploaded_by FK</text>
+<text x="52" y="434" fill="#182235" font-size="11" font-family="Consolas, monospace">enum doc_type</text>
+<text x="52" y="451" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar title</text>
+<text x="52" y="468" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar file_url</text>
+<text x="52" y="485" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar file_mime</text>
+<text x="52" y="502" fill="#182235" font-size="11" font-family="Consolas, monospace">enum status</text>
+<text x="52" y="519" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar review_notes</text>
+<rect x="396" y="337" width="320" height="197" rx="10" fill="#FFFFFF" stroke="#AEBBCB" stroke-width="1.2"/>
+<path d="M406,337 h300 a10,10 0 0 1 10,10 v20 h-320 v-20 a10,10 0 0 1 10,-10 z" fill="#C92A2A"/>
+<text x="408" y="357" fill="#FFFFFF" font-size="12" font-weight="700">mechanics [P5]</text>
+<text x="408" y="383" fill="#C92A2A" font-size="11" font-family="Consolas, monospace">varchar id PK</text>
+<text x="408" y="400" fill="#1D4ED8" font-size="11" font-family="Consolas, monospace">varchar user_id FK</text>
+<text x="408" y="417" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar full_name</text>
+<text x="408" y="434" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar profile_photo_url</text>
+<text x="408" y="451" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar headline</text>
+<text x="408" y="468" fill="#182235" font-size="11" font-family="Consolas, monospace">text bio</text>
+<text x="408" y="485" fill="#182235" font-size="11" font-family="Consolas, monospace">tinyint_unsigned experience_years</text>
+<text x="408" y="502" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar phone</text>
+<text x="408" y="519" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar city</text>
+<rect x="752" y="337" width="320" height="180" rx="10" fill="#FFFFFF" stroke="#AEBBCB" stroke-width="1.2"/>
+<path d="M762,337 h300 a10,10 0 0 1 10,10 v20 h-320 v-20 a10,10 0 0 1 10,-10 z" fill="#C92A2A"/>
+<text x="764" y="357" fill="#FFFFFF" font-size="12" font-weight="700">mechanic_availability [P5]</text>
+<text x="764" y="383" fill="#C92A2A" font-size="11" font-family="Consolas, monospace">bigint_unsigned id PK</text>
+<text x="764" y="400" fill="#1D4ED8" font-size="11" font-family="Consolas, monospace">varchar mechanic_id FK</text>
+<text x="764" y="417" fill="#182235" font-size="11" font-family="Consolas, monospace">tinyint_unsigned day_of_week</text>
+<text x="764" y="434" fill="#182235" font-size="11" font-family="Consolas, monospace">time start_time</text>
+<text x="764" y="451" fill="#182235" font-size="11" font-family="Consolas, monospace">time end_time</text>
+<text x="764" y="468" fill="#182235" font-size="11" font-family="Consolas, monospace">tinyint is_available</text>
+<text x="764" y="485" fill="#182235" font-size="11" font-family="Consolas, monospace">timestamp created_at</text>
+<text x="764" y="502" fill="#182235" font-size="11" font-family="Consolas, monospace">timestamp updated_at</text>
+<rect x="1108" y="337" width="320" height="197" rx="10" fill="#FFFFFF" stroke="#AEBBCB" stroke-width="1.2"/>
+<path d="M1118,337 h300 a10,10 0 0 1 10,10 v20 h-320 v-20 a10,10 0 0 1 10,-10 z" fill="#C92A2A"/>
+<text x="1120" y="357" fill="#FFFFFF" font-size="12" font-weight="700">mechanic_skills [P5]</text>
+<text x="1120" y="383" fill="#C92A2A" font-size="11" font-family="Consolas, monospace">varchar id PK</text>
+<text x="1120" y="400" fill="#1D4ED8" font-size="11" font-family="Consolas, monospace">varchar mechanic_id FK</text>
+<text x="1120" y="417" fill="#1D4ED8" font-size="11" font-family="Consolas, monospace">varchar category_id FK</text>
+<text x="1120" y="434" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar skill_name</text>
+<text x="1120" y="451" fill="#182235" font-size="11" font-family="Consolas, monospace">enum proficiency_level</text>
+<text x="1120" y="468" fill="#182235" font-size="11" font-family="Consolas, monospace">tinyint_unsigned years_experience</text>
+<text x="1120" y="485" fill="#182235" font-size="11" font-family="Consolas, monospace">enum pricing_type</text>
+<text x="1120" y="502" fill="#182235" font-size="11" font-family="Consolas, monospace">decimal base_fee</text>
+<text x="1120" y="519" fill="#182235" font-size="11" font-family="Consolas, monospace">timestamp created_at</text>
+<rect x="40" y="558" width="320" height="197" rx="10" fill="#FFFFFF" stroke="#AEBBCB" stroke-width="1.2"/>
+<path d="M50,558 h300 a10,10 0 0 1 10,10 v20 h-320 v-20 a10,10 0 0 1 10,-10 z" fill="#C92A2A"/>
+<text x="52" y="578" fill="#FFFFFF" font-size="12" font-weight="700">mechanic_verification_documents [P5]</text>
+<text x="52" y="604" fill="#C92A2A" font-size="11" font-family="Consolas, monospace">varchar id PK</text>
+<text x="52" y="621" fill="#1D4ED8" font-size="11" font-family="Consolas, monospace">varchar mechanic_id FK</text>
+<text x="52" y="638" fill="#1D4ED8" font-size="11" font-family="Consolas, monospace">varchar uploaded_by FK</text>
+<text x="52" y="655" fill="#182235" font-size="11" font-family="Consolas, monospace">enum doc_type</text>
+<text x="52" y="672" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar title</text>
+<text x="52" y="689" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar file_url</text>
+<text x="52" y="706" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar file_mime</text>
+<text x="52" y="723" fill="#182235" font-size="11" font-family="Consolas, monospace">enum status</text>
+<text x="52" y="740" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar review_notes</text>
+<rect x="396" y="558" width="320" height="197" rx="10" fill="#FFFFFF" stroke="#AEBBCB" stroke-width="1.2"/>
+<path d="M406,558 h300 a10,10 0 0 1 10,10 v20 h-320 v-20 a10,10 0 0 1 10,-10 z" fill="#C92A2A"/>
+<text x="408" y="578" fill="#FFFFFF" font-size="12" font-weight="700">provider_reviews [P5]</text>
+<text x="408" y="604" fill="#C92A2A" font-size="11" font-family="Consolas, monospace">bigint_unsigned id PK</text>
+<text x="408" y="621" fill="#1D4ED8" font-size="11" font-family="Consolas, monospace">varchar booking_id FK</text>
+<text x="408" y="638" fill="#1D4ED8" font-size="11" font-family="Consolas, monospace">varchar customer_user_id FK</text>
+<text x="408" y="655" fill="#1D4ED8" font-size="11" font-family="Consolas, monospace">varchar garage_id FK</text>
+<text x="408" y="672" fill="#1D4ED8" font-size="11" font-family="Consolas, monospace">varchar mechanic_id FK</text>
+<text x="408" y="689" fill="#182235" font-size="11" font-family="Consolas, monospace">tinyint_unsigned rating</text>
+<text x="408" y="706" fill="#182235" font-size="11" font-family="Consolas, monospace">text comment</text>
+<text x="408" y="723" fill="#182235" font-size="11" font-family="Consolas, monospace">enum status</text>
+<text x="408" y="740" fill="#182235" font-size="11" font-family="Consolas, monospace">timestamp created_at</text>
+<rect x="752" y="541" width="320" height="197" rx="10" fill="#FFFFFF" stroke="#AEBBCB" stroke-width="1.2"/>
+<path d="M762,541 h300 a10,10 0 0 1 10,10 v20 h-320 v-20 a10,10 0 0 1 10,-10 z" fill="#C92A2A"/>
+<text x="764" y="561" fill="#FFFFFF" font-size="12" font-weight="700">provider_service_categories [P5]</text>
+<text x="764" y="587" fill="#C92A2A" font-size="11" font-family="Consolas, monospace">varchar id PK</text>
+<text x="764" y="604" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar slug UK</text>
+<text x="764" y="621" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar name</text>
+<text x="764" y="638" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar name_bn</text>
+<text x="764" y="655" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar description</text>
+<text x="764" y="672" fill="#1D4ED8" font-size="11" font-family="Consolas, monospace">varchar machine_category_id FK</text>
+<text x="764" y="689" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar icon</text>
+<text x="764" y="706" fill="#182235" font-size="11" font-family="Consolas, monospace">tinyint is_active</text>
+<text x="764" y="723" fill="#182235" font-size="11" font-family="Consolas, monospace">timestamp created_at</text>
+<rect x="1108" y="558" width="320" height="197" rx="10" fill="#FFFFFF" stroke="#AEBBCB" stroke-width="1.2"/>
+<path d="M1118,558 h300 a10,10 0 0 1 10,10 v20 h-320 v-20 a10,10 0 0 1 10,-10 z" fill="#C92A2A"/>
+<text x="1120" y="578" fill="#FFFFFF" font-size="12" font-weight="700">service_areas [P5]</text>
+<text x="1120" y="604" fill="#C92A2A" font-size="11" font-family="Consolas, monospace">varchar id PK</text>
+<text x="1120" y="621" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar city</text>
+<text x="1120" y="638" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar area_name</text>
+<text x="1120" y="655" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar zone_label</text>
+<text x="1120" y="672" fill="#182235" font-size="11" font-family="Consolas, monospace">decimal latitude</text>
+<text x="1120" y="689" fill="#182235" font-size="11" font-family="Consolas, monospace">decimal longitude</text>
+<text x="1120" y="706" fill="#182235" font-size="11" font-family="Consolas, monospace">tinyint is_active</text>
+<text x="1120" y="723" fill="#182235" font-size="11" font-family="Consolas, monospace">timestamp created_at</text>
+<text x="1120" y="740" fill="#182235" font-size="11" font-family="Consolas, monospace">timestamp updated_at</text>
+<rect x="40" y="779" width="320" height="197" rx="10" fill="#FFFFFF" stroke="#AEBBCB" stroke-width="1.2"/>
+<path d="M50,779 h300 a10,10 0 0 1 10,10 v20 h-320 v-20 a10,10 0 0 1 10,-10 z" fill="#C92A2A"/>
+<text x="52" y="799" fill="#FFFFFF" font-size="12" font-weight="700">service_bookings [P5]</text>
+<text x="52" y="825" fill="#C92A2A" font-size="11" font-family="Consolas, monospace">varchar id PK</text>
+<text x="52" y="842" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar booking_code UK</text>
+<text x="52" y="859" fill="#1D4ED8" font-size="11" font-family="Consolas, monospace">varchar customer_user_id FK</text>
+<text x="52" y="876" fill="#182235" font-size="11" font-family="Consolas, monospace">enum provider_type</text>
+<text x="52" y="893" fill="#1D4ED8" font-size="11" font-family="Consolas, monospace">varchar garage_id FK</text>
+<text x="52" y="910" fill="#1D4ED8" font-size="11" font-family="Consolas, monospace">varchar mechanic_id FK</text>
+<text x="52" y="927" fill="#1D4ED8" font-size="11" font-family="Consolas, monospace">varchar assigned_mechanic_id FK</text>
+<text x="52" y="944" fill="#1D4ED8" font-size="11" font-family="Consolas, monospace">varchar garage_service_id FK</text>
+<text x="52" y="961" fill="#1D4ED8" font-size="11" font-family="Consolas, monospace">varchar mechanic_skill_id FK</text>
+<rect x="396" y="779" width="320" height="180" rx="10" fill="#FFFFFF" stroke="#AEBBCB" stroke-width="1.2"/>
+<path d="M406,779 h300 a10,10 0 0 1 10,10 v20 h-320 v-20 a10,10 0 0 1 10,-10 z" fill="#C92A2A"/>
+<text x="408" y="799" fill="#FFFFFF" font-size="12" font-weight="700">service_booking_status_history [P5]</text>
+<text x="408" y="825" fill="#C92A2A" font-size="11" font-family="Consolas, monospace">bigint_unsigned id PK</text>
+<text x="408" y="842" fill="#1D4ED8" font-size="11" font-family="Consolas, monospace">varchar booking_id FK</text>
+<text x="408" y="859" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar from_status</text>
+<text x="408" y="876" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar to_status</text>
+<text x="408" y="893" fill="#1D4ED8" font-size="11" font-family="Consolas, monospace">varchar actor_user_id FK</text>
+<text x="408" y="910" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar actor_role</text>
+<text x="408" y="927" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar note</text>
+<text x="408" y="944" fill="#182235" font-size="11" font-family="Consolas, monospace">timestamp created_at</text>
+<rect x="752" y="762" width="320" height="197" rx="10" fill="#FFFFFF" stroke="#AEBBCB" stroke-width="1.2"/>
+<path d="M762,762 h300 a10,10 0 0 1 10,10 v20 h-320 v-20 a10,10 0 0 1 10,-10 z" fill="#14213D"/>
+<text x="764" y="782" fill="#FFFFFF" font-size="12" font-weight="700">addresses</text>
+<text x="764" y="808" fill="#C92A2A" font-size="11" font-family="Consolas, monospace">int_unsigned id PK</text>
+<text x="764" y="825" fill="#1D4ED8" font-size="11" font-family="Consolas, monospace">varchar user_id FK</text>
+<text x="764" y="842" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar label</text>
+<text x="764" y="859" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar recipient_name</text>
+<text x="764" y="876" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar phone</text>
+<text x="764" y="893" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar city</text>
+<text x="764" y="910" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar street_address</text>
+<text x="764" y="927" fill="#182235" font-size="11" font-family="Consolas, monospace">tinyint is_default</text>
+<text x="764" y="944" fill="#182235" font-size="11" font-family="Consolas, monospace">timestamp created_at</text>
+<rect x="1108" y="779" width="320" height="197" rx="10" fill="#FFFFFF" stroke="#AEBBCB" stroke-width="1.2"/>
+<path d="M1118,779 h300 a10,10 0 0 1 10,10 v20 h-320 v-20 a10,10 0 0 1 10,-10 z" fill="#14213D"/>
+<text x="1120" y="799" fill="#FFFFFF" font-size="12" font-weight="700">audit_logs</text>
+<text x="1120" y="825" fill="#C92A2A" font-size="11" font-family="Consolas, monospace">bigint_unsigned id PK</text>
+<text x="1120" y="842" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar actor_user_id</text>
+<text x="1120" y="859" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar actor_role</text>
+<text x="1120" y="876" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar action</text>
+<text x="1120" y="893" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar entity_type</text>
+<text x="1120" y="910" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar entity_id</text>
+<text x="1120" y="927" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar ip_address</text>
+<text x="1120" y="944" fill="#182235" font-size="11" font-family="Consolas, monospace">longtext details_json</text>
+<text x="1120" y="961" fill="#182235" font-size="11" font-family="Consolas, monospace">timestamp created_at</text>
+<rect x="40" y="1000" width="320" height="197" rx="10" fill="#FFFFFF" stroke="#AEBBCB" stroke-width="1.2"/>
+<path d="M50,1000 h300 a10,10 0 0 1 10,10 v20 h-320 v-20 a10,10 0 0 1 10,-10 z" fill="#14213D"/>
+<text x="52" y="1020" fill="#FFFFFF" font-size="12" font-weight="700">banners</text>
+<text x="52" y="1046" fill="#C92A2A" font-size="11" font-family="Consolas, monospace">varchar id PK</text>
+<text x="52" y="1063" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar title</text>
+<text x="52" y="1080" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar title_bn</text>
+<text x="52" y="1097" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar subtitle</text>
+<text x="52" y="1114" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar badge_text</text>
+<text x="52" y="1131" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar cta_label</text>
+<text x="52" y="1148" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar cta_link</text>
+<text x="52" y="1165" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar image_url</text>
+<text x="52" y="1182" fill="#182235" font-size="11" font-family="Consolas, monospace">enum placement</text>
+<rect x="396" y="983" width="320" height="112" rx="10" fill="#FFFFFF" stroke="#AEBBCB" stroke-width="1.2"/>
+<path d="M406,983 h300 a10,10 0 0 1 10,10 v20 h-320 v-20 a10,10 0 0 1 10,-10 z" fill="#14213D"/>
+<text x="408" y="1003" fill="#FFFFFF" font-size="12" font-weight="700">carts</text>
+<text x="408" y="1029" fill="#C92A2A" font-size="11" font-family="Consolas, monospace">int_unsigned id PK</text>
+<text x="408" y="1046" fill="#1D4ED8" font-size="11" font-family="Consolas, monospace">varchar user_id FK</text>
+<text x="408" y="1063" fill="#182235" font-size="11" font-family="Consolas, monospace">timestamp created_at</text>
+<text x="408" y="1080" fill="#182235" font-size="11" font-family="Consolas, monospace">timestamp updated_at</text>
+<rect x="752" y="983" width="320" height="146" rx="10" fill="#FFFFFF" stroke="#AEBBCB" stroke-width="1.2"/>
+<path d="M762,983 h300 a10,10 0 0 1 10,10 v20 h-320 v-20 a10,10 0 0 1 10,-10 z" fill="#14213D"/>
+<text x="764" y="1003" fill="#FFFFFF" font-size="12" font-weight="700">cart_items</text>
+<text x="764" y="1029" fill="#C92A2A" font-size="11" font-family="Consolas, monospace">int_unsigned id PK</text>
+<text x="764" y="1046" fill="#1D4ED8" font-size="11" font-family="Consolas, monospace">int_unsigned cart_id FK</text>
+<text x="764" y="1063" fill="#1D4ED8" font-size="11" font-family="Consolas, monospace">varchar product_id FK</text>
+<text x="764" y="1080" fill="#182235" font-size="11" font-family="Consolas, monospace">int_unsigned quantity</text>
+<text x="764" y="1097" fill="#182235" font-size="11" font-family="Consolas, monospace">timestamp created_at</text>
+<text x="764" y="1114" fill="#182235" font-size="11" font-family="Consolas, monospace">timestamp updated_at</text>
+<rect x="1108" y="1000" width="320" height="197" rx="10" fill="#FFFFFF" stroke="#AEBBCB" stroke-width="1.2"/>
+<path d="M1118,1000 h300 a10,10 0 0 1 10,10 v20 h-320 v-20 a10,10 0 0 1 10,-10 z" fill="#14213D"/>
+<text x="1120" y="1020" fill="#FFFFFF" font-size="12" font-weight="700">complaints</text>
+<text x="1120" y="1046" fill="#C92A2A" font-size="11" font-family="Consolas, monospace">varchar id PK</text>
+<text x="1120" y="1063" fill="#1D4ED8" font-size="11" font-family="Consolas, monospace">varchar user_id FK</text>
+<text x="1120" y="1080" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar order_id</text>
+<text x="1120" y="1097" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar product_id</text>
+<text x="1120" y="1114" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar subject</text>
+<text x="1120" y="1131" fill="#182235" font-size="11" font-family="Consolas, monospace">text description</text>
+<text x="1120" y="1148" fill="#182235" font-size="11" font-family="Consolas, monospace">enum category</text>
+<text x="1120" y="1165" fill="#182235" font-size="11" font-family="Consolas, monospace">enum status</text>
+<text x="1120" y="1182" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar admin_notes</text>
+<rect x="40" y="1221" width="320" height="197" rx="10" fill="#FFFFFF" stroke="#AEBBCB" stroke-width="1.2"/>
+<path d="M50,1221 h300 a10,10 0 0 1 10,10 v20 h-320 v-20 a10,10 0 0 1 10,-10 z" fill="#14213D"/>
+<text x="52" y="1241" fill="#FFFFFF" font-size="12" font-weight="700">courier_partners</text>
+<text x="52" y="1267" fill="#C92A2A" font-size="11" font-family="Consolas, monospace">varchar id PK</text>
+<text x="52" y="1284" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar name</text>
+<text x="52" y="1301" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar code UK</text>
+<text x="52" y="1318" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar coverage_area</text>
+<text x="52" y="1335" fill="#182235" font-size="11" font-family="Consolas, monospace">enum provider_type</text>
+<text x="52" y="1352" fill="#182235" font-size="11" font-family="Consolas, monospace">decimal base_fee_dhaka</text>
+<text x="52" y="1369" fill="#182235" font-size="11" font-family="Consolas, monospace">decimal base_fee_outside</text>
+<text x="52" y="1386" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar estimated_days</text>
+<text x="52" y="1403" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar contact_phone</text>
+<rect x="396" y="1119" width="320" height="197" rx="10" fill="#FFFFFF" stroke="#AEBBCB" stroke-width="1.2"/>
+<path d="M406,1119 h300 a10,10 0 0 1 10,10 v20 h-320 v-20 a10,10 0 0 1 10,-10 z" fill="#14213D"/>
+<text x="408" y="1139" fill="#FFFFFF" font-size="12" font-weight="700">database_backups</text>
+<text x="408" y="1165" fill="#C92A2A" font-size="11" font-family="Consolas, monospace">varchar id PK</text>
+<text x="408" y="1182" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar filename</text>
+<text x="408" y="1199" fill="#182235" font-size="11" font-family="Consolas, monospace">bigint_unsigned file_size_bytes</text>
+<text x="408" y="1216" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar checksum_sha256</text>
+<text x="408" y="1233" fill="#182235" font-size="11" font-family="Consolas, monospace">int_unsigned table_count</text>
+<text x="408" y="1250" fill="#182235" font-size="11" font-family="Consolas, monospace">bigint_unsigned total_rows</text>
+<text x="408" y="1267" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar backup_method</text>
+<text x="408" y="1284" fill="#182235" font-size="11" font-family="Consolas, monospace">enum status</text>
+<text x="408" y="1301" fill="#182235" font-size="11" font-family="Consolas, monospace">timestamp verified_at</text>
+<rect x="752" y="1153" width="320" height="163" rx="10" fill="#FFFFFF" stroke="#AEBBCB" stroke-width="1.2"/>
+<path d="M762,1153 h300 a10,10 0 0 1 10,10 v20 h-320 v-20 a10,10 0 0 1 10,-10 z" fill="#14213D"/>
+<text x="764" y="1173" fill="#FFFFFF" font-size="12" font-weight="700">device_tokens</text>
+<text x="764" y="1199" fill="#C92A2A" font-size="11" font-family="Consolas, monospace">bigint_unsigned id PK</text>
+<text x="764" y="1216" fill="#1D4ED8" font-size="11" font-family="Consolas, monospace">varchar user_id FK</text>
+<text x="764" y="1233" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar token UK</text>
+<text x="764" y="1250" fill="#182235" font-size="11" font-family="Consolas, monospace">enum platform</text>
+<text x="764" y="1267" fill="#182235" font-size="11" font-family="Consolas, monospace">tinyint is_active</text>
+<text x="764" y="1284" fill="#182235" font-size="11" font-family="Consolas, monospace">timestamp created_at</text>
+<text x="764" y="1301" fill="#182235" font-size="11" font-family="Consolas, monospace">timestamp updated_at</text>
+<rect x="1108" y="1221" width="320" height="197" rx="10" fill="#FFFFFF" stroke="#AEBBCB" stroke-width="1.2"/>
+<path d="M1118,1221 h300 a10,10 0 0 1 10,10 v20 h-320 v-20 a10,10 0 0 1 10,-10 z" fill="#14213D"/>
+<text x="1120" y="1241" fill="#FFFFFF" font-size="12" font-weight="700">individual_sellers</text>
+<text x="1120" y="1267" fill="#C92A2A" font-size="11" font-family="Consolas, monospace">varchar id PK</text>
+<text x="1120" y="1284" fill="#1D4ED8" font-size="11" font-family="Consolas, monospace">varchar user_id FK</text>
+<text x="1120" y="1301" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar display_name</text>
+<text x="1120" y="1318" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar city</text>
+<text x="1120" y="1335" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar area</text>
+<text x="1120" y="1352" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar phone</text>
+<text x="1120" y="1369" fill="#182235" font-size="11" font-family="Consolas, monospace">text bio</text>
+<text x="1120" y="1386" fill="#182235" font-size="11" font-family="Consolas, monospace">tinyint nid_verified</text>
+<text x="1120" y="1403" fill="#182235" font-size="11" font-family="Consolas, monospace">enum approval_status</text>
+<rect x="40" y="1442" width="320" height="197" rx="10" fill="#FFFFFF" stroke="#AEBBCB" stroke-width="1.2"/>
+<path d="M50,1442 h300 a10,10 0 0 1 10,10 v20 h-320 v-20 a10,10 0 0 1 10,-10 z" fill="#14213D"/>
+<text x="52" y="1462" fill="#FFFFFF" font-size="12" font-weight="700">inventory</text>
+<text x="52" y="1488" fill="#C92A2A" font-size="11" font-family="Consolas, monospace">int_unsigned id PK</text>
+<text x="52" y="1505" fill="#1D4ED8" font-size="11" font-family="Consolas, monospace">varchar product_id FK</text>
+<text x="52" y="1522" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar sku UK</text>
+<text x="52" y="1539" fill="#182235" font-size="11" font-family="Consolas, monospace">int_unsigned stock_quantity</text>
+<text x="52" y="1556" fill="#182235" font-size="11" font-family="Consolas, monospace">int_unsigned low_stock_threshold</text>
+<text x="52" y="1573" fill="#182235" font-size="11" font-family="Consolas, monospace">tinyint in_stock</text>
+<text x="52" y="1590" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar warehouse_location</text>
+<text x="52" y="1607" fill="#182235" font-size="11" font-family="Consolas, monospace">timestamp created_at</text>
+<text x="52" y="1624" fill="#182235" font-size="11" font-family="Consolas, monospace">timestamp updated_at</text>
+<rect x="396" y="1340" width="320" height="197" rx="10" fill="#FFFFFF" stroke="#AEBBCB" stroke-width="1.2"/>
+<path d="M406,1340 h300 a10,10 0 0 1 10,10 v20 h-320 v-20 a10,10 0 0 1 10,-10 z" fill="#14213D"/>
+<text x="408" y="1360" fill="#FFFFFF" font-size="12" font-weight="700">inventory_movements</text>
+<text x="408" y="1386" fill="#C92A2A" font-size="11" font-family="Consolas, monospace">bigint_unsigned id PK</text>
+<text x="408" y="1403" fill="#1D4ED8" font-size="11" font-family="Consolas, monospace">varchar product_id FK</text>
+<text x="408" y="1420" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar actor_user_id</text>
+<text x="408" y="1437" fill="#182235" font-size="11" font-family="Consolas, monospace">enum movement_type</text>
+<text x="408" y="1454" fill="#182235" font-size="11" font-family="Consolas, monospace">int quantity_change</text>
+<text x="408" y="1471" fill="#182235" font-size="11" font-family="Consolas, monospace">int previous_quantity</text>
+<text x="408" y="1488" fill="#182235" font-size="11" font-family="Consolas, monospace">int new_quantity</text>
+<text x="408" y="1505" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar reference_type</text>
+<text x="408" y="1522" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar reference_id</text>
+<rect x="752" y="1340" width="320" height="163" rx="10" fill="#FFFFFF" stroke="#AEBBCB" stroke-width="1.2"/>
+<path d="M762,1340 h300 a10,10 0 0 1 10,10 v20 h-320 v-20 a10,10 0 0 1 10,-10 z" fill="#14213D"/>
+<text x="764" y="1360" fill="#FFFFFF" font-size="12" font-weight="700">machine_brands</text>
+<text x="764" y="1386" fill="#C92A2A" font-size="11" font-family="Consolas, monospace">varchar id PK</text>
+<text x="764" y="1403" fill="#1D4ED8" font-size="11" font-family="Consolas, monospace">varchar machine_category_id FK</text>
+<text x="764" y="1420" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar name</text>
+<text x="764" y="1437" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar slug</text>
+<text x="764" y="1454" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar origin_country</text>
+<text x="764" y="1471" fill="#182235" font-size="11" font-family="Consolas, monospace">timestamp created_at</text>
+<text x="764" y="1488" fill="#182235" font-size="11" font-family="Consolas, monospace">timestamp updated_at</text>
+<rect x="1108" y="1442" width="320" height="197" rx="10" fill="#FFFFFF" stroke="#AEBBCB" stroke-width="1.2"/>
+<path d="M1118,1442 h300 a10,10 0 0 1 10,10 v20 h-320 v-20 a10,10 0 0 1 10,-10 z" fill="#14213D"/>
+<text x="1120" y="1462" fill="#FFFFFF" font-size="12" font-weight="700">machine_categories</text>
+<text x="1120" y="1488" fill="#C92A2A" font-size="11" font-family="Consolas, monospace">varchar id PK</text>
+<text x="1120" y="1505" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar name</text>
+<text x="1120" y="1522" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar name_bn</text>
+<text x="1120" y="1539" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar description</text>
+<text x="1120" y="1556" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar icon</text>
+<text x="1120" y="1573" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar image_url</text>
+<text x="1120" y="1590" fill="#182235" font-size="11" font-family="Consolas, monospace">int_unsigned product_count</text>
+<text x="1120" y="1607" fill="#182235" font-size="11" font-family="Consolas, monospace">timestamp created_at</text>
+<text x="1120" y="1624" fill="#182235" font-size="11" font-family="Consolas, monospace">timestamp updated_at</text>
+<rect x="40" y="1663" width="320" height="180" rx="10" fill="#FFFFFF" stroke="#AEBBCB" stroke-width="1.2"/>
+<path d="M50,1663 h300 a10,10 0 0 1 10,10 v20 h-320 v-20 a10,10 0 0 1 10,-10 z" fill="#14213D"/>
+<text x="52" y="1683" fill="#FFFFFF" font-size="12" font-weight="700">machine_models</text>
+<text x="52" y="1709" fill="#C92A2A" font-size="11" font-family="Consolas, monospace">int_unsigned id PK</text>
+<text x="52" y="1726" fill="#1D4ED8" font-size="11" font-family="Consolas, monospace">varchar brand_id FK</text>
+<text x="52" y="1743" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar name</text>
+<text x="52" y="1760" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar slug</text>
+<text x="52" y="1777" fill="#182235" font-size="11" font-family="Consolas, monospace">smallint_unsigned year_start</text>
+<text x="52" y="1794" fill="#182235" font-size="11" font-family="Consolas, monospace">smallint_unsigned year_end</text>
+<text x="52" y="1811" fill="#182235" font-size="11" font-family="Consolas, monospace">timestamp created_at</text>
+<text x="52" y="1828" fill="#182235" font-size="11" font-family="Consolas, monospace">timestamp updated_at</text>
+<rect x="396" y="1561" width="320" height="197" rx="10" fill="#FFFFFF" stroke="#AEBBCB" stroke-width="1.2"/>
+<path d="M406,1561 h300 a10,10 0 0 1 10,10 v20 h-320 v-20 a10,10 0 0 1 10,-10 z" fill="#14213D"/>
+<text x="408" y="1581" fill="#FFFFFF" font-size="12" font-weight="700">merchants</text>
+<text x="408" y="1607" fill="#C92A2A" font-size="11" font-family="Consolas, monospace">varchar id PK</text>
+<text x="408" y="1624" fill="#1D4ED8" font-size="11" font-family="Consolas, monospace">varchar user_id FK</text>
+<text x="408" y="1641" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar shop_name</text>
+<text x="408" y="1658" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar shop_name_bn</text>
+<text x="408" y="1675" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar specialty</text>
+<text x="408" y="1692" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar city</text>
+<text x="408" y="1709" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar address</text>
+<text x="408" y="1726" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar location_label</text>
+<text x="408" y="1743" fill="#182235" font-size="11" font-family="Consolas, monospace">decimal latitude</text>
+<rect x="752" y="1527" width="320" height="197" rx="10" fill="#FFFFFF" stroke="#AEBBCB" stroke-width="1.2"/>
+<path d="M762,1527 h300 a10,10 0 0 1 10,10 v20 h-320 v-20 a10,10 0 0 1 10,-10 z" fill="#14213D"/>
+<text x="764" y="1547" fill="#FFFFFF" font-size="12" font-weight="700">notifications</text>
+<text x="764" y="1573" fill="#C92A2A" font-size="11" font-family="Consolas, monospace">varchar id PK</text>
+<text x="764" y="1590" fill="#1D4ED8" font-size="11" font-family="Consolas, monospace">varchar user_id FK</text>
+<text x="764" y="1607" fill="#182235" font-size="11" font-family="Consolas, monospace">enum type</text>
+<text x="764" y="1624" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar title</text>
+<text x="764" y="1641" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar message</text>
+<text x="764" y="1658" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar link_url</text>
+<text x="764" y="1675" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar reference_type</text>
+<text x="764" y="1692" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar reference_id</text>
+<text x="764" y="1709" fill="#182235" font-size="11" font-family="Consolas, monospace">tinyint is_read</text>
+<rect x="1108" y="1663" width="320" height="197" rx="10" fill="#FFFFFF" stroke="#AEBBCB" stroke-width="1.2"/>
+<path d="M1118,1663 h300 a10,10 0 0 1 10,10 v20 h-320 v-20 a10,10 0 0 1 10,-10 z" fill="#14213D"/>
+<text x="1120" y="1683" fill="#FFFFFF" font-size="12" font-weight="700">notification_preferences</text>
+<text x="1120" y="1709" fill="#C92A2A" font-size="11" font-family="Consolas, monospace">varchar user_id PK</text>
+<text x="1120" y="1726" fill="#182235" font-size="11" font-family="Consolas, monospace">tinyint in_app_enabled</text>
+<text x="1120" y="1743" fill="#182235" font-size="11" font-family="Consolas, monospace">tinyint email_enabled</text>
+<text x="1120" y="1760" fill="#182235" font-size="11" font-family="Consolas, monospace">tinyint push_enabled</text>
+<text x="1120" y="1777" fill="#182235" font-size="11" font-family="Consolas, monospace">tinyint order_updates</text>
+<text x="1120" y="1794" fill="#182235" font-size="11" font-family="Consolas, monospace">tinyint payment_updates</text>
+<text x="1120" y="1811" fill="#182235" font-size="11" font-family="Consolas, monospace">tinyint rare_offer_alerts</text>
+<text x="1120" y="1828" fill="#182235" font-size="11" font-family="Consolas, monospace">tinyint promotions</text>
+<text x="1120" y="1845" fill="#182235" font-size="11" font-family="Consolas, monospace">timestamp updated_at</text>
+<rect x="40" y="1867" width="320" height="197" rx="10" fill="#FFFFFF" stroke="#AEBBCB" stroke-width="1.2"/>
+<path d="M50,1867 h300 a10,10 0 0 1 10,10 v20 h-320 v-20 a10,10 0 0 1 10,-10 z" fill="#14213D"/>
+<text x="52" y="1887" fill="#FFFFFF" font-size="12" font-weight="700">orders</text>
+<text x="52" y="1913" fill="#C92A2A" font-size="11" font-family="Consolas, monospace">varchar id PK</text>
+<text x="52" y="1930" fill="#1D4ED8" font-size="11" font-family="Consolas, monospace">varchar user_id FK</text>
+<text x="52" y="1947" fill="#182235" font-size="11" font-family="Consolas, monospace">decimal subtotal</text>
+<text x="52" y="1964" fill="#182235" font-size="11" font-family="Consolas, monospace">decimal delivery_fee</text>
+<text x="52" y="1981" fill="#182235" font-size="11" font-family="Consolas, monospace">decimal total_amount</text>
+<text x="52" y="1998" fill="#182235" font-size="11" font-family="Consolas, monospace">enum status</text>
+<text x="52" y="2015" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar payment_method</text>
+<text x="52" y="2032" fill="#182235" font-size="11" font-family="Consolas, monospace">enum payment_status</text>
+<text x="52" y="2049" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar delivery_address</text>
+<rect x="396" y="1782" width="320" height="197" rx="10" fill="#FFFFFF" stroke="#AEBBCB" stroke-width="1.2"/>
+<path d="M406,1782 h300 a10,10 0 0 1 10,10 v20 h-320 v-20 a10,10 0 0 1 10,-10 z" fill="#14213D"/>
+<text x="408" y="1802" fill="#FFFFFF" font-size="12" font-weight="700">order_items</text>
+<text x="408" y="1828" fill="#C92A2A" font-size="11" font-family="Consolas, monospace">int_unsigned id PK</text>
+<text x="408" y="1845" fill="#1D4ED8" font-size="11" font-family="Consolas, monospace">varchar order_id FK</text>
+<text x="408" y="1862" fill="#1D4ED8" font-size="11" font-family="Consolas, monospace">varchar product_id FK</text>
+<text x="408" y="1879" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar merchant_id</text>
+<text x="408" y="1896" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar seller_user_id</text>
+<text x="408" y="1913" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar product_name</text>
+<text x="408" y="1930" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar part_number</text>
+<text x="408" y="1947" fill="#182235" font-size="11" font-family="Consolas, monospace">decimal unit_price</text>
+<text x="408" y="1964" fill="#182235" font-size="11" font-family="Consolas, monospace">int_unsigned quantity</text>
+<rect x="752" y="1748" width="320" height="146" rx="10" fill="#FFFFFF" stroke="#AEBBCB" stroke-width="1.2"/>
+<path d="M762,1748 h300 a10,10 0 0 1 10,10 v20 h-320 v-20 a10,10 0 0 1 10,-10 z" fill="#14213D"/>
+<text x="764" y="1768" fill="#FFFFFF" font-size="12" font-weight="700">order_status_history</text>
+<text x="764" y="1794" fill="#C92A2A" font-size="11" font-family="Consolas, monospace">bigint_unsigned id PK</text>
+<text x="764" y="1811" fill="#1D4ED8" font-size="11" font-family="Consolas, monospace">varchar order_id FK</text>
+<text x="764" y="1828" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar status</text>
+<text x="764" y="1845" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar note</text>
+<text x="764" y="1862" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar actor_user_id</text>
+<text x="764" y="1879" fill="#182235" font-size="11" font-family="Consolas, monospace">timestamp created_at</text>
+<rect x="1108" y="1884" width="320" height="163" rx="10" fill="#FFFFFF" stroke="#AEBBCB" stroke-width="1.2"/>
+<path d="M1118,1884 h300 a10,10 0 0 1 10,10 v20 h-320 v-20 a10,10 0 0 1 10,-10 z" fill="#14213D"/>
+<text x="1120" y="1904" fill="#FFFFFF" font-size="12" font-weight="700">password_reset_tokens</text>
+<text x="1120" y="1930" fill="#C92A2A" font-size="11" font-family="Consolas, monospace">bigint_unsigned id PK</text>
+<text x="1120" y="1947" fill="#1D4ED8" font-size="11" font-family="Consolas, monospace">varchar user_id FK</text>
+<text x="1120" y="1964" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar token_hash UK</text>
+<text x="1120" y="1981" fill="#182235" font-size="11" font-family="Consolas, monospace">timestamp expires_at</text>
+<text x="1120" y="1998" fill="#182235" font-size="11" font-family="Consolas, monospace">timestamp used_at</text>
+<text x="1120" y="2015" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar requested_ip</text>
+<text x="1120" y="2032" fill="#182235" font-size="11" font-family="Consolas, monospace">timestamp created_at</text>
+<rect x="40" y="2088" width="320" height="197" rx="10" fill="#FFFFFF" stroke="#AEBBCB" stroke-width="1.2"/>
+<path d="M50,2088 h300 a10,10 0 0 1 10,10 v20 h-320 v-20 a10,10 0 0 1 10,-10 z" fill="#14213D"/>
+<text x="52" y="2108" fill="#FFFFFF" font-size="12" font-weight="700">payment_transactions</text>
+<text x="52" y="2134" fill="#C92A2A" font-size="11" font-family="Consolas, monospace">varchar id PK</text>
+<text x="52" y="2151" fill="#1D4ED8" font-size="11" font-family="Consolas, monospace">varchar order_id FK</text>
+<text x="52" y="2168" fill="#1D4ED8" font-size="11" font-family="Consolas, monospace">varchar user_id FK</text>
+<text x="52" y="2185" fill="#182235" font-size="11" font-family="Consolas, monospace">enum method</text>
+<text x="52" y="2202" fill="#182235" font-size="11" font-family="Consolas, monospace">enum provider_mode</text>
+<text x="52" y="2219" fill="#182235" font-size="11" font-family="Consolas, monospace">decimal amount</text>
+<text x="52" y="2236" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar currency</text>
+<text x="52" y="2253" fill="#182235" font-size="11" font-family="Consolas, monospace">enum status</text>
+<text x="52" y="2270" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar gateway_ref</text>
+<rect x="396" y="2003" width="320" height="197" rx="10" fill="#FFFFFF" stroke="#AEBBCB" stroke-width="1.2"/>
+<path d="M406,2003 h300 a10,10 0 0 1 10,10 v20 h-320 v-20 a10,10 0 0 1 10,-10 z" fill="#14213D"/>
+<text x="408" y="2023" fill="#FFFFFF" font-size="12" font-weight="700">platform_settings</text>
+<text x="408" y="2049" fill="#C92A2A" font-size="11" font-family="Consolas, monospace">varchar id PK</text>
+<text x="408" y="2066" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar platform_name</text>
+<text x="408" y="2083" fill="#182235" font-size="11" font-family="Consolas, monospace">tinyint maintenance_mode</text>
+<text x="408" y="2100" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar maintenance_message</text>
+<text x="408" y="2117" fill="#182235" font-size="11" font-family="Consolas, monospace">decimal commission_rate</text>
+<text x="408" y="2134" fill="#182235" font-size="11" font-family="Consolas, monospace">tinyint allow_merchant_registration</text>
+<text x="408" y="2151" fill="#182235" font-size="11" font-family="Consolas, monospace">tinyint allow_seller_registration</text>
+<text x="408" y="2168" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar updated_by</text>
+<text x="408" y="2185" fill="#182235" font-size="11" font-family="Consolas, monospace">timestamp updated_at</text>
+<rect x="752" y="1918" width="320" height="197" rx="10" fill="#FFFFFF" stroke="#AEBBCB" stroke-width="1.2"/>
+<path d="M762,1918 h300 a10,10 0 0 1 10,10 v20 h-320 v-20 a10,10 0 0 1 10,-10 z" fill="#14213D"/>
+<text x="764" y="1938" fill="#FFFFFF" font-size="12" font-weight="700">products</text>
+<text x="764" y="1964" fill="#C92A2A" font-size="11" font-family="Consolas, monospace">varchar id PK</text>
+<text x="764" y="1981" fill="#1D4ED8" font-size="11" font-family="Consolas, monospace">varchar seller_user_id FK</text>
+<text x="764" y="1998" fill="#1D4ED8" font-size="11" font-family="Consolas, monospace">varchar merchant_id FK</text>
+<text x="764" y="2015" fill="#1D4ED8" font-size="11" font-family="Consolas, monospace">varchar machine_category_id FK</text>
+<text x="764" y="2032" fill="#1D4ED8" font-size="11" font-family="Consolas, monospace">varchar brand_id FK</text>
+<text x="764" y="2049" fill="#1D4ED8" font-size="11" font-family="Consolas, monospace">varchar product_category_id FK</text>
+<text x="764" y="2066" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar primary_model</text>
+<text x="764" y="2083" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar name</text>
+<text x="764" y="2100" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar name_bn</text>
+<rect x="1108" y="2071" width="320" height="163" rx="10" fill="#FFFFFF" stroke="#AEBBCB" stroke-width="1.2"/>
+<path d="M1118,2071 h300 a10,10 0 0 1 10,10 v20 h-320 v-20 a10,10 0 0 1 10,-10 z" fill="#14213D"/>
+<text x="1120" y="2091" fill="#FFFFFF" font-size="12" font-weight="700">product_categories</text>
+<text x="1120" y="2117" fill="#C92A2A" font-size="11" font-family="Consolas, monospace">varchar id PK</text>
+<text x="1120" y="2134" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar name</text>
+<text x="1120" y="2151" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar name_bn</text>
+<text x="1120" y="2168" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar icon</text>
+<text x="1120" y="2185" fill="#182235" font-size="11" font-family="Consolas, monospace">int_unsigned parts_count</text>
+<text x="1120" y="2202" fill="#182235" font-size="11" font-family="Consolas, monospace">timestamp created_at</text>
+<text x="1120" y="2219" fill="#182235" font-size="11" font-family="Consolas, monospace">timestamp updated_at</text>
+<rect x="40" y="2309" width="320" height="197" rx="10" fill="#FFFFFF" stroke="#AEBBCB" stroke-width="1.2"/>
+<path d="M50,2309 h300 a10,10 0 0 1 10,10 v20 h-320 v-20 a10,10 0 0 1 10,-10 z" fill="#14213D"/>
+<text x="52" y="2329" fill="#FFFFFF" font-size="12" font-weight="700">product_compatibility</text>
+<text x="52" y="2355" fill="#C92A2A" font-size="11" font-family="Consolas, monospace">int_unsigned id PK</text>
+<text x="52" y="2372" fill="#1D4ED8" font-size="11" font-family="Consolas, monospace">varchar product_id FK</text>
+<text x="52" y="2389" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar brand_name</text>
+<text x="52" y="2406" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar model_name</text>
+<text x="52" y="2423" fill="#182235" font-size="11" font-family="Consolas, monospace">smallint_unsigned year_from</text>
+<text x="52" y="2440" fill="#182235" font-size="11" font-family="Consolas, monospace">smallint_unsigned year_to</text>
+<text x="52" y="2457" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar fitment_notes</text>
+<text x="52" y="2474" fill="#182235" font-size="11" font-family="Consolas, monospace">tinyint is_verified</text>
+<text x="52" y="2491" fill="#182235" font-size="11" font-family="Consolas, monospace">timestamp created_at</text>
+<rect x="396" y="2224" width="320" height="163" rx="10" fill="#FFFFFF" stroke="#AEBBCB" stroke-width="1.2"/>
+<path d="M406,2224 h300 a10,10 0 0 1 10,10 v20 h-320 v-20 a10,10 0 0 1 10,-10 z" fill="#14213D"/>
+<text x="408" y="2244" fill="#FFFFFF" font-size="12" font-weight="700">product_images</text>
+<text x="408" y="2270" fill="#C92A2A" font-size="11" font-family="Consolas, monospace">int_unsigned id PK</text>
+<text x="408" y="2287" fill="#1D4ED8" font-size="11" font-family="Consolas, monospace">varchar product_id FK</text>
+<text x="408" y="2304" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar image_url</text>
+<text x="408" y="2321" fill="#182235" font-size="11" font-family="Consolas, monospace">tinyint is_primary</text>
+<text x="408" y="2338" fill="#182235" font-size="11" font-family="Consolas, monospace">smallint_unsigned sort_order</text>
+<text x="408" y="2355" fill="#182235" font-size="11" font-family="Consolas, monospace">timestamp created_at</text>
+<text x="408" y="2372" fill="#182235" font-size="11" font-family="Consolas, monospace">timestamp updated_at</text>
+<rect x="752" y="2139" width="320" height="197" rx="10" fill="#FFFFFF" stroke="#AEBBCB" stroke-width="1.2"/>
+<path d="M762,2139 h300 a10,10 0 0 1 10,10 v20 h-320 v-20 a10,10 0 0 1 10,-10 z" fill="#14213D"/>
+<text x="764" y="2159" fill="#FFFFFF" font-size="12" font-weight="700">rare_part_requests</text>
+<text x="764" y="2185" fill="#C92A2A" font-size="11" font-family="Consolas, monospace">varchar id PK</text>
+<text x="764" y="2202" fill="#1D4ED8" font-size="11" font-family="Consolas, monospace">varchar user_id FK</text>
+<text x="764" y="2219" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar customer_name</text>
+<text x="764" y="2236" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar customer_city</text>
+<text x="764" y="2253" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar customer_phone</text>
+<text x="764" y="2270" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar machine_type</text>
+<text x="764" y="2287" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar brand</text>
+<text x="764" y="2304" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar model</text>
+<text x="764" y="2321" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar part_name</text>
+<rect x="1108" y="2258" width="320" height="197" rx="10" fill="#FFFFFF" stroke="#AEBBCB" stroke-width="1.2"/>
+<path d="M1118,2258 h300 a10,10 0 0 1 10,10 v20 h-320 v-20 a10,10 0 0 1 10,-10 z" fill="#14213D"/>
+<text x="1120" y="2278" fill="#FFFFFF" font-size="12" font-weight="700">reviews</text>
+<text x="1120" y="2304" fill="#C92A2A" font-size="11" font-family="Consolas, monospace">int_unsigned id PK</text>
+<text x="1120" y="2321" fill="#1D4ED8" font-size="11" font-family="Consolas, monospace">varchar product_id FK</text>
+<text x="1120" y="2338" fill="#1D4ED8" font-size="11" font-family="Consolas, monospace">varchar user_id FK</text>
+<text x="1120" y="2355" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar order_id</text>
+<text x="1120" y="2372" fill="#182235" font-size="11" font-family="Consolas, monospace">tinyint_unsigned rating</text>
+<text x="1120" y="2389" fill="#182235" font-size="11" font-family="Consolas, monospace">text comment</text>
+<text x="1120" y="2406" fill="#182235" font-size="11" font-family="Consolas, monospace">enum status</text>
+<text x="1120" y="2423" fill="#182235" font-size="11" font-family="Consolas, monospace">tinyint is_verified_purchase</text>
+<text x="1120" y="2440" fill="#182235" font-size="11" font-family="Consolas, monospace">timestamp created_at</text>
+<rect x="40" y="2530" width="320" height="197" rx="10" fill="#FFFFFF" stroke="#AEBBCB" stroke-width="1.2"/>
+<path d="M50,2530 h300 a10,10 0 0 1 10,10 v20 h-320 v-20 a10,10 0 0 1 10,-10 z" fill="#14213D"/>
+<text x="52" y="2550" fill="#FFFFFF" font-size="12" font-weight="700">seller_offers</text>
+<text x="52" y="2576" fill="#C92A2A" font-size="11" font-family="Consolas, monospace">varchar id PK</text>
+<text x="52" y="2593" fill="#1D4ED8" font-size="11" font-family="Consolas, monospace">varchar request_id FK</text>
+<text x="52" y="2610" fill="#1D4ED8" font-size="11" font-family="Consolas, monospace">varchar merchant_id FK</text>
+<text x="52" y="2627" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar seller_user_id</text>
+<text x="52" y="2644" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar seller_name</text>
+<text x="52" y="2661" fill="#182235" font-size="11" font-family="Consolas, monospace">decimal price</text>
+<text x="52" y="2678" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar availability</text>
+<text x="52" y="2695" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar delivery_days</text>
+<text x="52" y="2712" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar condition_notes</text>
+<rect x="396" y="2411" width="320" height="197" rx="10" fill="#FFFFFF" stroke="#AEBBCB" stroke-width="1.2"/>
+<path d="M406,2411 h300 a10,10 0 0 1 10,10 v20 h-320 v-20 a10,10 0 0 1 10,-10 z" fill="#14213D"/>
+<text x="408" y="2431" fill="#FFFFFF" font-size="12" font-weight="700">shipments</text>
+<text x="408" y="2457" fill="#C92A2A" font-size="11" font-family="Consolas, monospace">varchar id PK</text>
+<text x="408" y="2474" fill="#1D4ED8" font-size="11" font-family="Consolas, monospace">varchar order_id FK</text>
+<text x="408" y="2491" fill="#1D4ED8" font-size="11" font-family="Consolas, monospace">varchar courier_partner_id FK</text>
+<text x="408" y="2508" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar tracking_number UK</text>
+<text x="408" y="2525" fill="#182235" font-size="11" font-family="Consolas, monospace">enum provider_mode</text>
+<text x="408" y="2542" fill="#182235" font-size="11" font-family="Consolas, monospace">enum status</text>
+<text x="408" y="2559" fill="#182235" font-size="11" font-family="Consolas, monospace">date estimated_delivery_date</text>
+<text x="408" y="2576" fill="#182235" font-size="11" font-family="Consolas, monospace">timestamp dispatched_at</text>
+<text x="408" y="2593" fill="#182235" font-size="11" font-family="Consolas, monospace">timestamp delivered_at</text>
+<rect x="752" y="2360" width="320" height="163" rx="10" fill="#FFFFFF" stroke="#AEBBCB" stroke-width="1.2"/>
+<path d="M762,2360 h300 a10,10 0 0 1 10,10 v20 h-320 v-20 a10,10 0 0 1 10,-10 z" fill="#14213D"/>
+<text x="764" y="2380" fill="#FFFFFF" font-size="12" font-weight="700">shipment_events</text>
+<text x="764" y="2406" fill="#C92A2A" font-size="11" font-family="Consolas, monospace">bigint_unsigned id PK</text>
+<text x="764" y="2423" fill="#1D4ED8" font-size="11" font-family="Consolas, monospace">varchar shipment_id FK</text>
+<text x="764" y="2440" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar status</text>
+<text x="764" y="2457" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar location</text>
+<text x="764" y="2474" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar description</text>
+<text x="764" y="2491" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar actor_user_id</text>
+<text x="764" y="2508" fill="#182235" font-size="11" font-family="Consolas, monospace">timestamp created_at</text>
+<rect x="1108" y="2479" width="320" height="180" rx="10" fill="#FFFFFF" stroke="#AEBBCB" stroke-width="1.2"/>
+<path d="M1118,2479 h300 a10,10 0 0 1 10,10 v20 h-320 v-20 a10,10 0 0 1 10,-10 z" fill="#14213D"/>
+<text x="1120" y="2499" fill="#FFFFFF" font-size="12" font-weight="700">shipping_configs</text>
+<text x="1120" y="2525" fill="#C92A2A" font-size="11" font-family="Consolas, monospace">varchar id PK</text>
+<text x="1120" y="2542" fill="#182235" font-size="11" font-family="Consolas, monospace">decimal dhaka_base_fee</text>
+<text x="1120" y="2559" fill="#182235" font-size="11" font-family="Consolas, monospace">decimal outside_dhaka_fee</text>
+<text x="1120" y="2576" fill="#182235" font-size="11" font-family="Consolas, monospace">decimal express_bus_fee</text>
+<text x="1120" y="2593" fill="#182235" font-size="11" font-family="Consolas, monospace">decimal pickup_fee</text>
+<text x="1120" y="2610" fill="#182235" font-size="11" font-family="Consolas, monospace">decimal free_shipping_threshold</text>
+<text x="1120" y="2627" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar updated_by</text>
+<text x="1120" y="2644" fill="#182235" font-size="11" font-family="Consolas, monospace">timestamp updated_at</text>
+<rect x="40" y="2751" width="320" height="197" rx="10" fill="#FFFFFF" stroke="#AEBBCB" stroke-width="1.2"/>
+<path d="M50,2751 h300 a10,10 0 0 1 10,10 v20 h-320 v-20 a10,10 0 0 1 10,-10 z" fill="#14213D"/>
+<text x="52" y="2771" fill="#FFFFFF" font-size="12" font-weight="700">users</text>
+<text x="52" y="2797" fill="#C92A2A" font-size="11" font-family="Consolas, monospace">varchar id PK</text>
+<text x="52" y="2814" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar name</text>
+<text x="52" y="2831" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar email UK</text>
+<text x="52" y="2848" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar phone</text>
+<text x="52" y="2865" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar normalized_phone</text>
+<text x="52" y="2882" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar password_hash</text>
+<text x="52" y="2899" fill="#182235" font-size="11" font-family="Consolas, monospace">enum role</text>
+<text x="52" y="2916" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar avatar_url</text>
+<text x="52" y="2933" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar location</text>
+<rect x="396" y="2632" width="320" height="180" rx="10" fill="#FFFFFF" stroke="#AEBBCB" stroke-width="1.2"/>
+<path d="M406,2632 h300 a10,10 0 0 1 10,10 v20 h-320 v-20 a10,10 0 0 1 10,-10 z" fill="#14213D"/>
+<text x="408" y="2652" fill="#FFFFFF" font-size="12" font-weight="700">user_profiles</text>
+<text x="408" y="2678" fill="#C92A2A" font-size="11" font-family="Consolas, monospace">int_unsigned id PK</text>
+<text x="408" y="2695" fill="#1D4ED8" font-size="11" font-family="Consolas, monospace">varchar user_id FK</text>
+<text x="408" y="2712" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar bio</text>
+<text x="408" y="2729" fill="#182235" font-size="11" font-family="Consolas, monospace">enum preferred_language</text>
+<text x="408" y="2746" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar default_vehicle_brand</text>
+<text x="408" y="2763" fill="#182235" font-size="11" font-family="Consolas, monospace">varchar default_vehicle_model</text>
+<text x="408" y="2780" fill="#182235" font-size="11" font-family="Consolas, monospace">timestamp created_at</text>
+<text x="408" y="2797" fill="#182235" font-size="11" font-family="Consolas, monospace">timestamp updated_at</text>
+<rect x="752" y="2547" width="320" height="112" rx="10" fill="#FFFFFF" stroke="#AEBBCB" stroke-width="1.2"/>
+<path d="M762,2547 h300 a10,10 0 0 1 10,10 v20 h-320 v-20 a10,10 0 0 1 10,-10 z" fill="#14213D"/>
+<text x="764" y="2567" fill="#FFFFFF" font-size="12" font-weight="700">wishlists</text>
+<text x="764" y="2593" fill="#C92A2A" font-size="11" font-family="Consolas, monospace">int_unsigned id PK</text>
+<text x="764" y="2610" fill="#1D4ED8" font-size="11" font-family="Consolas, monospace">varchar user_id FK</text>
+<text x="764" y="2627" fill="#182235" font-size="11" font-family="Consolas, monospace">timestamp created_at</text>
+<text x="764" y="2644" fill="#182235" font-size="11" font-family="Consolas, monospace">timestamp updated_at</text>
+<rect x="1108" y="2683" width="320" height="129" rx="10" fill="#FFFFFF" stroke="#AEBBCB" stroke-width="1.2"/>
+<path d="M1118,2683 h300 a10,10 0 0 1 10,10 v20 h-320 v-20 a10,10 0 0 1 10,-10 z" fill="#14213D"/>
+<text x="1120" y="2703" fill="#FFFFFF" font-size="12" font-weight="700">wishlist_items</text>
+<text x="1120" y="2729" fill="#C92A2A" font-size="11" font-family="Consolas, monospace">int_unsigned id PK</text>
+<text x="1120" y="2746" fill="#1D4ED8" font-size="11" font-family="Consolas, monospace">int_unsigned wishlist_id FK</text>
+<text x="1120" y="2763" fill="#1D4ED8" font-size="11" font-family="Consolas, monospace">varchar product_id FK</text>
+<text x="1120" y="2780" fill="#182235" font-size="11" font-family="Consolas, monospace">timestamp created_at</text>
+<text x="1120" y="2797" fill="#182235" font-size="11" font-family="Consolas, monospace">timestamp updated_at</text>
+</svg>

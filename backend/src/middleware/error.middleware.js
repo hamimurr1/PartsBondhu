@@ -9,11 +9,22 @@ export function notFoundHandler(req, res) {
 }
 
 export function errorHandler(err, _req, res, _next) {
-  const statusCode = err.statusCode || 500;
+  let statusCode = err.statusCode || 500;
+  let code = err.code || (statusCode >= 500 ? 'INTERNAL_ERROR' : 'REQUEST_ERROR');
+  let message = err.message || 'Internal server error';
+
+  if (err.name === 'MulterError') {
+    statusCode = 400;
+    code = err.code || 'UPLOAD_ERROR';
+    if (err.code === 'LIMIT_FILE_SIZE') {
+      message = 'Uploaded file exceeds the maximum allowed file size.';
+    }
+  }
+
   const payload = {
     success: false,
-    code: err.code || (statusCode >= 500 ? 'INTERNAL_ERROR' : 'REQUEST_ERROR'),
-    message: err.message || 'Internal server error',
+    code,
+    message,
   };
 
   if (env.nodeEnv === 'development' && statusCode >= 500) {

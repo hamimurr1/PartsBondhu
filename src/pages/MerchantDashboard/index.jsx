@@ -10,6 +10,7 @@ import {
   Tooltip, ResponsiveContainer, BarChart, Bar 
 } from 'recharts';
 import { MACHINE_TYPES, BRANDS_BY_MACHINE, SUBSYSTEMS } from '../../data/mockData';
+import ProfileManager from '../../components/profile/ProfileManager';
 import { useAuth } from '../../context/AuthContext';
 import { useMarketplace } from '../../context/MarketplaceContext';
 import { marketplaceApi } from '../../services/marketplaceApi';
@@ -303,6 +304,17 @@ export default function MerchantDashboard() {
           }`}
         >
           Merchant Orders ({isApiMerchant ? merchantOrders.length : 12})
+        </button>
+
+        <button
+          onClick={() => setTab('profile')}
+          className={`px-4 py-2.5 rounded-xl transition-all ${
+            currentTab === 'profile'
+              ? 'bg-navy-900 text-white shadow-sm'
+              : 'text-slate-600 hover:text-navy-900 hover:bg-slate-100'
+          }`}
+        >
+          Shop Profile & Security
         </button>
       </div>
 
@@ -882,6 +894,10 @@ export default function MerchantDashboard() {
             )}
           </div>
         </div>
+      )}
+
+      {currentTab === 'profile' && (
+        <ProfileManager />
       )}
 
     </div>

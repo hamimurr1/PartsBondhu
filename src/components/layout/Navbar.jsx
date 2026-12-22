@@ -19,6 +19,7 @@ export default function Navbar() {
   const [isNotifOpen, setIsNotifOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [maintenanceMode, setMaintenanceMode] = useState(false);
   const [navSearch, setNavSearch] = useState('');
 
   const { pathname } = useLocation();
@@ -29,6 +30,18 @@ export default function Navbar() {
   const userMenuRef = useRef(null);
   const roleMenuRef = useRef(null);
   const notifMenuRef = useRef(null);
+
+  useEffect(() => {
+    let active = true;
+    marketplaceApi.getPublicSystemStatus()
+      .then((res) => {
+        if (active && res?.data) {
+          setMaintenanceMode(Boolean(res.data.maintenanceMode));
+        }
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [pathname]);
 
   useEffect(() => {
     if (!isAuthenticated || authSource !== 'api') {
@@ -100,15 +113,20 @@ export default function Navbar() {
   const navLinks = [
     { label: language === 'bn' ? 'হোম' : 'Home', path: '/' },
     { label: language === 'bn' ? 'মার্কেটপ্লেস' : 'Marketplace', path: '/marketplace' },
+    { label: language === 'bn' ? 'গ্যারেজ' : 'Garages', path: '/garages' },
+    { label: language === 'bn' ? 'মেকানিক' : 'Mechanics', path: '/mechanics' },
     { label: language === 'bn' ? 'ক্যাটাগরি' : 'Categories', path: '/categories' },
-    { label: language === 'bn' ? 'দোকান খুঁজুন' : 'Find a Shop', path: '/shops' },
+    { label: language === 'bn' ? 'দোকান' : 'Find a Shop', path: '/shops' },
     { label: language === 'bn' ? 'বিরল পার্টস' : 'Rare Parts', path: '/rare-parts-request' },
     { label: language === 'bn' ? 'সম্পর্কে' : 'About', path: '/about' },
   ];
 
   const getDashboardPath = () => {
     if (!user) return '/login';
+    if (user.role === 'super_admin') return '/super-admin';
     if (user.role === 'admin') return '/admin-dashboard';
+    if (user.role === 'garage_owner') return '/garage-dashboard';
+    if (user.role === 'mechanic') return '/mechanic-dashboard';
     if (user.role === 'merchant') return '/merchant-dashboard';
     if (user.role === 'individual_seller') return '/seller-dashboard';
     return '/customer-dashboard';
@@ -120,6 +138,11 @@ export default function Navbar() {
 
   return (
     <header className="sticky top-0 z-50 w-full select-none font-sans">
+      {maintenanceMode && (
+        <div className="bg-[#C92A2A] text-white text-[11px] font-semibold px-4 py-1.5 text-center border-b border-white/15">
+          Scheduled maintenance mode is currently active on PartsBondhu. Some marketplace actions may be temporarily paused.
+        </div>
+      )}
       
       {/* =========================================================================
           LAYER 1: ANNOUNCEMENT BAR (Midnight Navy #14213D & Racing Red #C92A2A)
@@ -202,6 +225,26 @@ export default function Navbar() {
                     </button>
 
                     <button
+                      onClick={() => { switchRole('garage_owner'); setIsRoleMenuOpen(false); }}
+                      className={`w-full text-left px-3 py-1.5 hover:bg-[#252D3A]/60 flex items-center justify-between text-xs transition-colors ${
+                        user?.role === 'garage_owner' ? 'text-[#C92A2A] font-bold' : 'text-[#F3F5F8]'
+                      }`}
+                    >
+                      <span>Garage Owner</span>
+                      {user?.role === 'garage_owner' && <span className="w-1.5 h-1.5 rounded-full bg-[#C92A2A]" />}
+                    </button>
+
+                    <button
+                      onClick={() => { switchRole('mechanic'); setIsRoleMenuOpen(false); }}
+                      className={`w-full text-left px-3 py-1.5 hover:bg-[#252D3A]/60 flex items-center justify-between text-xs transition-colors ${
+                        user?.role === 'mechanic' ? 'text-[#C92A2A] font-bold' : 'text-[#F3F5F8]'
+                      }`}
+                    >
+                      <span>Mechanic</span>
+                      {user?.role === 'mechanic' && <span className="w-1.5 h-1.5 rounded-full bg-[#C92A2A]" />}
+                    </button>
+
+                    <button
                       onClick={() => { switchRole('admin'); setIsRoleMenuOpen(false); }}
                       className={`w-full text-left px-3 py-1.5 hover:bg-[#252D3A]/60 flex items-center justify-between text-xs transition-colors ${
                         user?.role === 'admin' ? 'text-[#C92A2A] font-bold' : 'text-[#F3F5F8]'
@@ -249,14 +292,14 @@ export default function Navbar() {
             </div>
 
             {/* CENTER: Desktop Main Navigation (STRICTLY ONE LINE, NO WRAPPING) */}
-            <nav className="hidden lg:flex items-center gap-1 xl:gap-2 2xl:gap-3.5 whitespace-nowrap shrink-0">
+            <nav className="hidden lg:flex items-center gap-0.5 xl:gap-1.5 2xl:gap-2.5 whitespace-nowrap shrink-0">
               {navLinks.map((link) => {
-                const isActive = pathname === link.path;
+                const isActive = pathname === link.path || (link.path !== '/' && pathname.startsWith(`${link.path}/`));
                 return (
                   <Link
                     key={link.path}
                     to={link.path}
-                    className={`relative px-2 xl:px-2.5 2xl:px-3 py-1.5 rounded-lg text-[11px] xl:text-xs 2xl:text-[13px] font-medium tracking-wide whitespace-nowrap shrink-0 transition-all duration-200 ease-out border ${
+                    className={`relative px-1.5 xl:px-2 2xl:px-2.5 py-1.5 rounded-lg text-[11px] xl:text-xs font-medium tracking-wide whitespace-nowrap shrink-0 transition-all duration-200 ease-out border ${
                       isActive 
                         ? 'bg-[#252D3A]/70 text-[#F3F5F8] font-semibold border-[#C92A2A]/50 shadow-sm' 
                         : 'text-[#AEBBCB] hover:text-white bg-transparent hover:bg-[#252D3A]/40 border-transparent hover:border-[#AEBBCB]/25'
@@ -476,6 +519,13 @@ export default function Navbar() {
                           >
                             <Package className="w-4 h-4 text-[#C92A2A]" />
                             <span>My Dashboard</span>
+                          </Link>
+                          <Link
+                            to="/profile"
+                            className="flex items-center gap-2.5 px-4 py-2 text-[#F3F5F8] hover:text-white hover:bg-[#252D3A]/60 transition-colors"
+                          >
+                            <User className="w-4 h-4 text-[#C5A46D]" />
+                            <span>Profile & Security</span>
                           </Link>
                           {user.role === 'customer' && (
                             <Link

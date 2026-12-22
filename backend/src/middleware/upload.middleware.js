@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import multer from 'multer';
@@ -5,19 +6,37 @@ import { env } from '../config/env.js';
 import { AppError } from '../utils/apiResponse.js';
 
 const uploadPath = path.resolve(process.cwd(), env.uploadDir);
-if (!fs.existsSync(uploadPath)) {
-  fs.mkdirSync(uploadPath, { recursive: true });
+const avatarUploadPath = path.join(uploadPath, 'avatars');
+const providerMediaUploadPath = path.join(uploadPath, 'providers');
+const privateDocsUploadPath = path.resolve(process.cwd(), 'private_uploads', 'provider-docs');
+
+for (const dir of [uploadPath, avatarUploadPath, providerMediaUploadPath, privateDocsUploadPath]) {
+  if (!fs.existsSync(dir)) {
+    fs.mkdirSync(dir, { recursive: true });
+  }
 }
 
-const storage = multer.diskStorage({
-  destination: (_req, _file, cb) => cb(null, uploadPath),
-  filename: (_req, file, cb) => {
-    const safeExt = path.extname(file.originalname || '.jpg').replace(/[^.a-zA-Z0-9]/g, '') || '.jpg';
-    cb(null, `part-${Date.now()}-${Math.round(Math.random() * 1e6)}${safeExt}`);
-  },
-});
+const MIME_TO_SAFE_EXT = {
+  'image/jpeg': '.jpg',
+  'image/jpg': '.jpg',
+  'image/png': '.png',
+  'image/webp': '.webp',
+  'image/gif': '.gif',
+  'application/pdf': '.pdf',
+};
 
-function fileFilter(_req, file, cb) {
+function createSafeStorage(destDir, prefix = 'part') {
+  return multer.diskStorage({
+    destination: (_req, _file, cb) => cb(null, destDir),
+    filename: (_req, file, cb) => {
+      // Never trust browser-supplied filenames or extensions
+      const safeExt = MIME_TO_SAFE_EXT[(file.mimetype || '').toLowerCase()] || '.bin';
+      cb(null, `${prefix}-${crypto.randomUUID()}${safeExt}`);
+    },
+  });
+}
+
+function partFileFilter(_req, file, cb) {
   const allowed = /^image\/(jpeg|jpg|png|webp|gif)$/i.test(file.mimetype || '');
   if (!allowed) {
     return cb(new AppError('Only JPEG, PNG, WebP, or GIF image uploads are allowed.', 400, 'INVALID_FILE_TYPE'));
@@ -25,10 +44,52 @@ function fileFilter(_req, file, cb) {
   return cb(null, true);
 }
 
+function avatarFileFilter(_req, file, cb) {
+  const allowed = /^image\/(jpeg|jpg|png|webp)$/i.test(file.mimetype || '');
+  if (!allowed) {
+    return cb(new AppError('Profile pictures must be JPG, JPEG, PNG, or WebP images.', 400, 'INVALID_FILE_TYPE'));
+  }
+  return cb(null, true);
+}
+
+function verificationDocFileFilter(_req, file, cb) {
+  const allowed = /^(image\/(jpeg|jpg|png|webp)|application\/pdf)$/i.test(file.mimetype || '');
+  if (!allowed) {
+    return cb(new AppError('Verification documents must be JPG, PNG, WebP, or PDF.', 400, 'INVALID_FILE_TYPE'));
+  }
+  return cb(null, true);
+}
+
 export const uploadPartImage = multer({
-  storage,
-  fileFilter,
+  storage: createSafeStorage(uploadPath, 'part'),
+  fileFilter: partFileFilter,
   limits: {
-    fileSize: 5 * 1024 * 1024, // 5MB max per upload
+    fileSize: 5 * 1024 * 1024, // 5MB max
   },
 });
+
+export const uploadAvatarImage = multer({
+  storage: createSafeStorage(avatarUploadPath, 'avatar'),
+  fileFilter: avatarFileFilter,
+  limits: {
+    fileSize: 2 * 1024 * 1024, // 2MB max for avatars
+  },
+});
+
+export const uploadProviderMedia = multer({
+  storage: createSafeStorage(providerMediaUploadPath, 'prov'),
+  fileFilter: avatarFileFilter,
+  limits: {
+    fileSize: 5 * 1024 * 1024, // 5MB max for garage logos, covers, mechanic photos & problem photos
+  },
+});
+
+export const uploadVerificationDoc = multer({
+  storage: createSafeStorage(privateDocsUploadPath, 'vdoc'),
+  fileFilter: verificationDocFileFilter,
+  limits: {
+    fileSize: 5 * 1024 * 1024, // 5MB max for verification docs
+  },
+});
+
+export { uploadPath, avatarUploadPath, providerMediaUploadPath, privateDocsUploadPath };

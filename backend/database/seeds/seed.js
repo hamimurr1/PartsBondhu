@@ -400,6 +400,253 @@ export async function runSeeds() {
               ('NOTIF-INIT-2', 'user-002', 'announcement', 'Welcome to PartsBondhu Phase 3 Courier Hub', 'Dispatch assignments and courier tracking tools are active in your Merchant Workspace.', '/merchant-dashboard?tab=orders', 'system', 'PHASE3', 0)`
     );
 
+    await conn.query(
+      `INSERT INTO platform_settings (id, platform_name, maintenance_mode, commission_rate, allow_merchant_registration, allow_seller_registration)
+       VALUES ('default', 'PartsBondhu', 0, 5.00, 1, 1)
+       ON DUPLICATE KEY UPDATE platform_name=VALUES(platform_name)`
+    );
+
+    await conn.query(
+      `UPDATE users
+       SET normalized_phone = REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(TRIM(phone), ' ', ''), '-', ''), '+', ''), '(', ''), ')', '')
+       WHERE phone IS NOT NULL AND TRIM(phone) != ''`
+    );
+
+    // 7. Phase 5 Seeds: Service Areas, Categories, Garages, Mechanics, Vehicles & Verified Sample Bookings
+    const phase5Users = [
+      {
+        id: 'user-004',
+        name: 'Mahmudul Hasan (Garage Owner)',
+        email: 'garage@partsbondhu.com',
+        phone: '+880 1720-112233',
+        role: 'garage_owner',
+        location: 'Mirpur 10, Dhaka',
+        avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=200&q=80',
+        verified: 1,
+      },
+      {
+        id: 'user-005',
+        name: 'Ustad Abdul Karim',
+        email: 'karim.mechanic@partsbondhu.com',
+        phone: '+880 1721-334455',
+        role: 'mechanic',
+        location: 'Mirpur, Dhaka',
+        avatar: 'https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=crop&w=200&q=80',
+        verified: 1,
+      },
+      {
+        id: 'user-006',
+        name: 'Tanvir Ahmed EFI',
+        email: 'tanvir.mechanic@partsbondhu.com',
+        phone: '+880 1722-556677',
+        role: 'mechanic',
+        location: 'Mohakhali, Dhaka',
+        avatar: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&w=200&q=80',
+        verified: 1,
+      },
+    ];
+
+    for (const pu of phase5Users) {
+      await conn.query(
+        `INSERT INTO users (id, name, email, phone, normalized_phone, password_hash, role, avatar_url, location, is_verified, is_active)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+         ON DUPLICATE KEY UPDATE name=VALUES(name), phone=VALUES(phone), role=VALUES(role), location=VALUES(location), is_verified=VALUES(is_verified)`,
+        [
+          pu.id,
+          pu.name,
+          pu.email,
+          pu.phone,
+          pu.phone.replace(/[^0-9]/g, ''),
+          defaultHash,
+          pu.role,
+          pu.avatar,
+          pu.location,
+          pu.verified,
+        ]
+      );
+      await conn.query('INSERT IGNORE INTO user_profiles (user_id, preferred_language) VALUES (?, "bn")', [pu.id]);
+      await conn.query('INSERT IGNORE INTO notification_preferences (user_id) VALUES (?)', [pu.id]);
+    }
+
+    const serviceAreas = [
+      ['area-mirpur', 'Dhaka', 'Mirpur 10', 'Mirpur 10 & Kazipara Corridor, Dhaka', 23.8069, 90.3687],
+      ['area-mohakhali', 'Dhaka', 'Mohakhali', 'Mohakhali & Tejgaon Industrial Link, Dhaka', 23.7778, 90.4057],
+      ['area-uttara', 'Dhaka', 'Uttara', 'Uttara Sector 7-11 Auto Zone, Dhaka', 23.8759, 90.3795],
+      ['area-bangshal', 'Dhaka', 'Bangshal', 'Bangshal & Nawabpur Auto Hub, Dhaka', 23.7196, 90.4041],
+      ['area-dholairkhal', 'Dhaka', 'Dholairkhal', 'Dholairkhal Heavy Workshop Zone, Dhaka', 23.7042, 90.4285],
+      ['area-gazipur', 'Gazipur', 'Board Bazar', 'Board Bazar Highway Service Strip, Gazipur', 23.9445, 90.3802],
+      ['area-ctg-agrabad', 'Chattogram', 'Agrabad', 'Agrabad & Dewanhat Auto Zone, Chattogram', 22.3264, 91.8126],
+      ['area-sylhet-amb', 'Sylhet', 'Amberkhana', 'Amberkhana & Zindabazar Service Point, Sylhet', 24.9045, 91.8697],
+    ];
+    for (const sa of serviceAreas) {
+      await conn.query(
+        `INSERT INTO service_areas (id, city, area_name, zone_label, latitude, longitude, is_active)
+         VALUES (?, ?, ?, ?, ?, ?, 1)
+         ON DUPLICATE KEY UPDATE zone_label=VALUES(zone_label), latitude=VALUES(latitude), longitude=VALUES(longitude)`,
+        sa
+      );
+    }
+
+    const serviceCategories = [
+      ['svc-periodic', 'periodic-service', 'Periodic Maintenance', 'নিয়মিত সার্ভিসিং', 'Oil change, filter replacement & 24-point safety check', 'motorcycles', 'Wrench'],
+      ['svc-engine-diag', 'engine-diagnostics', 'Engine & EFI Diagnostics', 'ইঞ্জিন ও ইএফআই ডায়াগনস্টিক', 'OBD-II scanning, compression check, timing & tuning', 'cars', 'Cpu'],
+      ['svc-brake-clutch', 'brake-clutch', 'Brake & Clutch Overhaul', 'ব্রেক ও ক্লাচ মেরামত', 'Brake pad/disc service, ABS bleed & clutch plate kit fitment', 'motorcycles', 'Disc'],
+      ['svc-suspension', 'suspension-steering', 'Suspension & Alignment', 'সাসপেনশন ও অ্যালাইনমেন্ট', 'Shock absorbers, fork seal, ball joint & wheel alignment', 'cars', 'Compass'],
+      ['svc-ac-electrical', 'ac-electrical', 'Auto AC & Electrical', 'অটো এসি ও ইলেকট্রিক্যাল', 'Alternator, starter motor, wiring harness & AC gas refill', 'cars', 'Zap'],
+      ['svc-roadside', 'roadside-rescue', 'Emergency Breakdown Assist', 'জরুরি ব্রেকডাউন সাপোর্ট', 'On-spot battery jumpstart, fuel system & mobile repair', null, 'ShieldAlert'],
+      ['svc-heavy-hyd', 'heavy-hydraulic', 'Tractor & Diesel Overhaul', 'ট্রাক্টর ও ডিজেল ওভারহল', 'Hydraulic lift pump, diesel injector & commercial fleet care', 'tractors', 'Truck'],
+    ];
+    for (const sc of serviceCategories) {
+      await conn.query(
+        `INSERT INTO provider_service_categories (id, slug, name, name_bn, description, machine_category_id, icon, is_active)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 1)
+         ON DUPLICATE KEY UPDATE name=VALUES(name), name_bn=VALUES(name_bn), description=VALUES(description)`,
+        sc
+      );
+    }
+
+    await conn.query(
+      `INSERT INTO customer_vehicles (id, user_id, machine_category_id, brand_id, brand_name, model_name, vehicle_year, registration_no, fuel_type, mileage_km, is_default)
+       VALUES
+         ('veh-001', 'user-001', 'motorcycles', ?, 'Yamaha', 'FZ-S V3 ABS', 2021, 'Dhaka Metro La-44-1829', 'petrol', 18400, 1),
+         ('veh-002', 'user-001', 'cars', ?, 'Toyota', 'Corolla Axio Hybrid', 2016, 'Dhaka Metro Ga-37-9041', 'hybrid', 64200, 0)
+       ON DUPLICATE KEY UPDATE model_name=VALUES(model_name), mileage_km=VALUES(mileage_km)`,
+      [brandSlugToId.yamaha || 'motorcycles_yamaha', brandSlugToId.toyota_car || brandSlugToId.toyota || 'cars_toyota']
+    );
+
+    await conn.query(
+      `INSERT INTO garages
+        (id, owner_user_id, name, slug, description, logo_url, cover_image_url, contact_phone, contact_email, address, city, area, service_area_id, latitude, longitude, opening_hours, facilities_json, supported_categories_json, supported_brands_json, verification_status, verified_by, verified_at, is_active, rating, reviews_count)
+       VALUES
+         ('gar-dhaka-01', 'user-004', 'Apex Moto & Auto Precision Garage', 'apex-moto-auto-precision-garage',
+          'Full-service motorcycle and Japanese sedan diagnostic workshop in Mirpur 10 with computerized OBD scanner and dedicated OEM fitment bay.',
+          'https://images.unsplash.com/photo-1619642751034-765dfdf7c58e?auto=format&fit=crop&w=300&q=80',
+          'https://images.unsplash.com/photo-1486262715619-67b85e0b08d3?auto=format&fit=crop&w=1000&q=80',
+          '+880 1720-112233', 'garage@partsbondhu.com', 'Plot 18, Road 3, Mirpur 10 Roundabout, Dhaka',
+          'Dhaka', 'Mirpur 10', 'area-mirpur', 23.8069, 90.3687,
+          '09:00 AM - 09:30 PM (Sat-Thu)',
+          '["Computerized OBD-II Scanner","Hydraulic Bike & Car Lift","Waiting Lounge","Digital Payment (bKash/Nagad)"]',
+          '["motorcycles","cars"]',
+          '["Yamaha","Honda","Bajaj","Suzuki","Toyota"]',
+          'approved', 'admin-001', NOW(), 1, 5.00, 1),
+         ('gar-dhaka-02', 'user-004', 'Tejgaon Hybrid & Diesel Works', 'tejgaon-hybrid-diesel-works',
+          'Multi-bay car AC, hybrid battery health check, and light commercial diesel servicing center near Mohakhali-Tejgaon link road.',
+          'https://images.unsplash.com/photo-1580273916550-e323be2ae537?auto=format&fit=crop&w=300&q=80',
+          'https://images.unsplash.com/photo-1530046339160-ce3e530c7d2f?auto=format&fit=crop&w=1000&q=80',
+          '+880 1720-998877', 'garage@partsbondhu.com', '42 Tejgaon Industrial Link Road, Mohakhali, Dhaka',
+          'Dhaka', 'Mohakhali', 'area-mohakhali', 23.7765, 90.4022,
+          '08:30 AM - 08:00 PM (Sat-Thu)',
+          '["Hybrid Inverter Diagnostic Rig","Automated AC Recovery","4-Post Car Lift","Diesel Injector Bench"]',
+          '["cars","commercial","tractors"]',
+          '["Toyota","Honda","Tata","Sonalika"]',
+          'approved', 'admin-001', NOW(), 1, 0.00, 0)
+       ON DUPLICATE KEY UPDATE name=VALUES(name), verification_status=VALUES(verification_status)`
+    );
+
+    const garageServices = [
+      ['gsvc-01', 'gar-dhaka-01', 'svc-periodic', 'motorcycles', 'Full Synthetic Motorcycle Tune-Up', 'Engine oil flush, air filter clean, chain slack & brake adjustment', 'fixed', 850.00, 60],
+      ['gsvc-02', 'gar-dhaka-01', 'svc-brake-clutch', 'motorcycles', 'Brake Pad & Caliper Service', 'Front & rear disc caliper inspection, pad replacement & DOT4 bleed', 'starting_from', 550.00, 45],
+      ['gsvc-03', 'gar-dhaka-01', 'svc-engine-diag', 'cars', 'OBD-II Scan & Engine Fault Diagnosis', 'Full ECU live telemetry report & fault code clearing', 'fixed', 1200.00, 40],
+      ['gsvc-04', 'gar-dhaka-02', 'svc-ac-electrical', 'cars', 'Car AC Gas Refill & Compressor Check', 'Vacuum leak test, R134a refrigerant recharge & cooling coil check', 'starting_from', 2200.00, 90],
+      ['gsvc-05', 'gar-dhaka-02', 'svc-engine-diag', 'cars', 'Hybrid Battery & Cooling Duct Service', 'HV battery module voltage test & blower fan cleaning', 'quotation', null, 120],
+    ];
+    for (const gs of garageServices) {
+      await conn.query(
+        `INSERT INTO garage_services (id, garage_id, category_id, machine_category_id, service_name, description, pricing_type, price, estimated_duration_mins, is_available)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+         ON DUPLICATE KEY UPDATE service_name=VALUES(service_name), price=VALUES(price), pricing_type=VALUES(pricing_type)`,
+        gs
+      );
+    }
+
+    await conn.query(
+      `INSERT INTO garage_verification_documents (id, garage_id, uploaded_by, doc_type, title, file_url, file_mime, status, reviewed_by, reviewed_at)
+       VALUES ('gdoc-seed-01', 'gar-dhaka-01', 'user-004', 'trade_license', 'DNCC Workshop Trade License 2025-26', 'https://images.unsplash.com/photo-1554224155-6726b3ff858f?auto=format&fit=crop&w=600&q=80', 'image/jpeg', 'verified', 'admin-001', NOW())
+       ON DUPLICATE KEY UPDATE status=VALUES(status)`
+    );
+
+    await conn.query(
+      `INSERT INTO mechanics
+        (id, user_id, full_name, profile_photo_url, headline, bio, experience_years, phone, city, area, service_area_id, latitude, longitude, supported_categories_json, supported_brands_json, qualifications_json, is_independent, is_available, verification_status, verified_by, verified_at, rating, reviews_count)
+       VALUES
+         ('mech-dhaka-01', 'user-005', 'Ustad Abdul Karim',
+          'https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=crop&w=400&q=80',
+          'Master Motorcycle Engine & FI Specialist',
+          '11 years rebuilding 150cc-250cc single & twin cylinder engines, valve shims, and FI throttle bodies across Mirpur workshops.',
+          11, '+880 1721-334455', 'Dhaka', 'Mirpur 10', 'area-mirpur', 23.8081, 90.3694,
+          '["motorcycles"]', '["Yamaha","Honda","Bajaj","Suzuki"]',
+          '["BTEB Automotive Level-3 Certified","Yamaha FI Diagnostic Workshop Credential"]',
+          1, 1, 'approved', 'admin-001', NOW(), 5.00, 1),
+         ('mech-dhaka-02', 'user-006', 'Tanvir Ahmed EFI',
+          'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&w=400&q=80',
+          'Independent Japanese Hybrid & Car Electrical Mechanic',
+          'Specializes in on-site Corolla/Axio/Premio hybrid fault tracing, ABS actuator bleeding, and mobile emergency recovery.',
+          8, '+880 1722-556677', 'Dhaka', 'Mohakhali', 'area-mohakhali', 23.7784, 90.4063,
+          '["cars","commercial"]', '["Toyota","Honda","Nissan"]',
+          '["BITAC Auto-Electrical & ECU Scanning Diploma","Hybrid Safety Level-2"]',
+          1, 1, 'approved', 'admin-001', NOW(), 0.00, 0)
+       ON DUPLICATE KEY UPDATE full_name=VALUES(full_name), verification_status=VALUES(verification_status)`
+    );
+
+    const mechSkills = [
+      ['mskill-01', 'mech-dhaka-01', 'svc-brake-clutch', 'Motorcycle Clutch & Gearbox Overhaul', 'master', 11, 'fixed', 750.00],
+      ['mskill-02', 'mech-dhaka-01', 'svc-engine-diag', 'FI Fuel Injector & Valve Clearance Tuning', 'master', 9, 'fixed', 950.00],
+      ['mskill-03', 'mech-dhaka-02', 'svc-ac-electrical', 'On-Site Hybrid & ECU Scan Recovery', 'senior', 8, 'starting_from', 1100.00],
+      ['mskill-04', 'mech-dhaka-02', 'svc-roadside', 'Emergency Roadside Jumpstart & Sensor Reset', 'senior', 8, 'fixed', 900.00],
+    ];
+    for (const ms of mechSkills) {
+      await conn.query(
+        `INSERT INTO mechanic_skills (id, mechanic_id, category_id, skill_name, proficiency_level, years_experience, pricing_type, base_fee)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE skill_name=VALUES(skill_name), base_fee=VALUES(base_fee)`,
+        ms
+      );
+    }
+
+    for (const mId of ['mech-dhaka-01', 'mech-dhaka-02']) {
+      for (const day of [0, 1, 2, 3, 4, 6]) {
+        await conn.query(
+          `INSERT INTO mechanic_availability (mechanic_id, day_of_week, start_time, end_time, is_available)
+           VALUES (?, ?, '09:00:00', '20:00:00', 1)
+           ON DUPLICATE KEY UPDATE is_available=VALUES(is_available)`,
+          [mId, day]
+        );
+      }
+    }
+
+    await conn.query(
+      `INSERT INTO garage_mechanic_memberships (id, garage_id, mechanic_id, invited_by_user_id, role_title, status, responded_at)
+       VALUES ('gmm-seed-01', 'gar-dhaka-01', 'mech-dhaka-01', 'user-004', 'Lead Engine Specialist', 'active', NOW())
+       ON DUPLICATE KEY UPDATE status=VALUES(status)`
+    );
+
+    await conn.query(
+      `INSERT INTO service_bookings
+        (id, booking_code, customer_user_id, provider_type, garage_id, assigned_mechanic_id, garage_service_id, service_name_snapshot, pricing_type_snapshot, quoted_price, customer_vehicle_id, vehicle_type, vehicle_brand, vehicle_model, vehicle_year, vehicle_reg_no, problem_description, service_location, preferred_date, preferred_time_slot, scheduled_date, scheduled_time_slot, status, completed_at)
+       VALUES
+         ('BK-SEED-001', 'PB-SRV-1001', 'user-001', 'garage', 'gar-dhaka-01', 'mech-dhaka-01', 'gsvc-01',
+          'Full Synthetic Motorcycle Tune-Up', 'fixed', 850.00, 'veh-001',
+          'motorcycles', 'Yamaha', 'FZ-S V3 ABS', 2021, 'Dhaka Metro La-44-1829',
+          '18,000km periodic engine oil flush, spark plug gap check and chain tension adjustment.',
+          'Mirpur DOHS, Dhaka', DATE_SUB(CURDATE(), INTERVAL 5 DAY), '11:00 AM',
+          DATE_SUB(CURDATE(), INTERVAL 5 DAY), '11:00 AM', 'completed', DATE_SUB(NOW(), INTERVAL 5 DAY))
+       ON DUPLICATE KEY UPDATE status=VALUES(status)`
+    );
+
+    await conn.query(
+      `INSERT IGNORE INTO service_booking_status_history (booking_id, from_status, to_status, actor_user_id, actor_role, note)
+       VALUES ('BK-SEED-001', NULL, 'pending', 'user-001', 'customer', 'Customer requested periodic tune-up.'),
+              ('BK-SEED-001', 'pending', 'confirmed', 'user-004', 'garage_owner', 'Assigned Ustad Abdul Karim at 11:00 AM bay.'),
+              ('BK-SEED-001', 'confirmed', 'completed', 'user-005', 'mechanic', 'Tune-up and chain calibration completed.')`
+    );
+
+    await conn.query(
+      `INSERT INTO provider_reviews (booking_id, customer_user_id, garage_id, mechanic_id, rating, comment, status)
+       VALUES ('BK-SEED-001', 'user-001', 'gar-dhaka-01', 'mech-dhaka-01', 5,
+               'Exact torque check on Yamaha FZ-S and transparent 850 BDT billing. Highly recommended.', 'published')
+       ON DUPLICATE KEY UPDATE comment=VALUES(comment)`
+    );
+
     await conn.commit();
     console.log(`[seed] Seeded ${seedUsers.length} users, ${SHOPS.length} shops, ${PRODUCTS.length} products, and rare part requests.`);
   } catch (err) {

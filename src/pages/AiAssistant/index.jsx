@@ -756,6 +756,47 @@ export default function AiAssistantPage() {
                       </div>
                     )}
 
+                    {/* Verified Garages & Mechanics Cards (Phase 5 Real DB Grounding) */}
+                    {((msg.recommendedGarages && msg.recommendedGarages.length > 0) ||
+                      (msg.recommendedMechanics && msg.recommendedMechanics.length > 0)) && (
+                      <div className="space-y-2.5">
+                        {(msg.recommendedGarages || []).map((g) => (
+                          <Link
+                            key={g.id}
+                            to={`/garages/${g.id}`}
+                            className="block p-3.5 rounded-2xl bg-white border border-[#AEBBCB]/40 hover:border-[#C92A2A] transition-colors text-xs"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-bold text-[#14213D]">{g.name}</span>
+                              <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-bold text-[10px]">
+                                Verified Garage
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-slate-500 mt-1">
+                              {g.area}, {g.city} • {g.contactPhone}
+                            </p>
+                          </Link>
+                        ))}
+                        {(msg.recommendedMechanics || []).map((m) => (
+                          <Link
+                            key={m.id}
+                            to={`/mechanics/${m.id}`}
+                            className="block p-3.5 rounded-2xl bg-white border border-[#AEBBCB]/40 hover:border-[#C92A2A] transition-colors text-xs"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-bold text-[#14213D]">{m.fullName}</span>
+                              <span className="px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 font-bold text-[10px]">
+                                Verified Mechanic ({m.experienceYears} yrs)
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-slate-500 mt-1">
+                              {m.area}, {m.city} • {m.phone}
+                            </p>
+                          </Link>
+                        ))}
+                      </div>
+                    )}
+
                     {/* Action / Navigation Pills */}
                     {msg.suggestedActions && msg.suggestedActions.length > 0 && (
                       <div className="flex flex-wrap gap-2">

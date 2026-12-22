@@ -1,7 +1,8 @@
+import { pool } from '../config/db.js';
 import { verifyAccessToken } from '../utils/jwt.js';
 import { AppError } from '../utils/apiResponse.js';
 
-export function authenticate(req, _res, next) {
+export async function authenticate(req, _res, next) {
   const header = req.headers.authorization || '';
   const token = header.startsWith('Bearer ') ? header.slice(7).trim() : null;
 
@@ -9,12 +10,25 @@ export function authenticate(req, _res, next) {
     return next(new AppError('Authentication token required.', 401, 'UNAUTHORIZED'));
   }
 
+  let decoded;
   try {
-    const decoded = verifyAccessToken(token);
-    req.user = decoded;
-    return next();
+    decoded = verifyAccessToken(token);
   } catch {
     return next(new AppError('Invalid or expired authentication token.', 401, 'INVALID_TOKEN'));
+  }
+
+  try {
+    const [[row]] = await pool.query('SELECT id, role, is_active FROM users WHERE id = ? LIMIT 1', [decoded.id]);
+    if (!row) {
+      return next(new AppError('User account no longer exists.', 401, 'UNAUTHORIZED'));
+    }
+    if (!row.is_active) {
+      return next(new AppError('This account has been suspended.', 403, 'ACCOUNT_INACTIVE'));
+    }
+    req.user = { ...decoded, role: row.role };
+    return next();
+  } catch (err) {
+    return next(err);
   }
 }
 

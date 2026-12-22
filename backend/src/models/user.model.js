@@ -1,4 +1,8 @@
 import { pool } from '../config/db.js';
+import { normalizePhoneDigits } from '../utils/bootstrapSuperAdmin.js';
+
+export const DEFAULT_USER_AVATAR =
+  'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=200&q=80';
 
 export function sanitizeUser(row) {
   if (!row) return null;
@@ -8,15 +12,23 @@ export function sanitizeUser(row) {
     email: row.email,
     phone: row.phone,
     role: row.role,
-    avatar: row.avatar_url,
+    avatar: row.avatar_url || DEFAULT_USER_AVATAR,
     location: row.location,
     isVerified: Boolean(row.is_verified),
+    isActive: row.is_active !== undefined ? Boolean(row.is_active) : true,
     shopId: row.merchant_id || undefined,
     shopName: row.shop_name || undefined,
     merchantApprovalStatus: row.merchant_approval_status || undefined,
     sellerId: row.seller_id || undefined,
     sellerApprovalStatus: row.seller_approval_status || undefined,
+    garageId: row.garage_id || undefined,
+    garageName: row.garage_name || undefined,
+    garageVerificationStatus: row.garage_verification_status || undefined,
+    mechanicId: row.mechanic_id || undefined,
+    mechanicVerificationStatus: row.mechanic_verification_status || undefined,
     preferredLanguage: row.preferred_language || 'bn',
+    lastLoginAt: row.last_login_at || null,
+    passwordChangedAt: row.password_changed_at || null,
     createdAt: row.created_at,
   };
 }
@@ -25,27 +37,68 @@ export async function findUserByEmail(email) {
   const [rows] = await pool.query(
     `SELECT u.*, up.preferred_language,
             m.id AS merchant_id, m.shop_name, m.approval_status AS merchant_approval_status,
-            ind.id AS seller_id, ind.approval_status AS seller_approval_status
+            ind.id AS seller_id, ind.approval_status AS seller_approval_status,
+            g.id AS garage_id, g.name AS garage_name, g.verification_status AS garage_verification_status,
+            mech.id AS mechanic_id, mech.verification_status AS mechanic_verification_status
      FROM users u
      LEFT JOIN user_profiles up ON up.user_id = u.id
      LEFT JOIN merchants m ON m.user_id = u.id
      LEFT JOIN individual_sellers ind ON ind.user_id = u.id
+     LEFT JOIN garages g ON g.owner_user_id = u.id
+     LEFT JOIN mechanics mech ON mech.user_id = u.id
      WHERE u.email = ?
      LIMIT 1`,
-    [email]
+    [String(email || '').trim().toLowerCase()]
   );
   return rows[0] || null;
+}
+
+export async function findUserByPhone(phone) {
+  const norm = normalizePhoneDigits(phone);
+  if (!norm) return null;
+  const [rows] = await pool.query(
+    `SELECT u.*, up.preferred_language,
+            m.id AS merchant_id, m.shop_name, m.approval_status AS merchant_approval_status,
+            ind.id AS seller_id, ind.approval_status AS seller_approval_status,
+            g.id AS garage_id, g.name AS garage_name, g.verification_status AS garage_verification_status,
+            mech.id AS mechanic_id, mech.verification_status AS mechanic_verification_status
+     FROM users u
+     LEFT JOIN user_profiles up ON up.user_id = u.id
+     LEFT JOIN merchants m ON m.user_id = u.id
+     LEFT JOIN individual_sellers ind ON ind.user_id = u.id
+     LEFT JOIN garages g ON g.owner_user_id = u.id
+     LEFT JOIN mechanics mech ON mech.user_id = u.id
+     WHERE u.normalized_phone = ?
+     LIMIT 1`,
+    [norm]
+  );
+  return rows[0] || null;
+}
+
+export async function findUserByIdentifier(identifier) {
+  const trimmed = String(identifier || '').trim();
+  if (!trimmed) return null;
+  if (trimmed.includes('@')) {
+    return findUserByEmail(trimmed.toLowerCase());
+  }
+  const byPhone = await findUserByPhone(trimmed);
+  if (byPhone) return byPhone;
+  return findUserByEmail(trimmed.toLowerCase());
 }
 
 export async function findUserById(id) {
   const [rows] = await pool.query(
     `SELECT u.*, up.preferred_language,
             m.id AS merchant_id, m.shop_name, m.approval_status AS merchant_approval_status,
-            ind.id AS seller_id, ind.approval_status AS seller_approval_status
+            ind.id AS seller_id, ind.approval_status AS seller_approval_status,
+            g.id AS garage_id, g.name AS garage_name, g.verification_status AS garage_verification_status,
+            mech.id AS mechanic_id, mech.verification_status AS mechanic_verification_status
      FROM users u
      LEFT JOIN user_profiles up ON up.user_id = u.id
      LEFT JOIN merchants m ON m.user_id = u.id
      LEFT JOIN individual_sellers ind ON ind.user_id = u.id
+     LEFT JOIN garages g ON g.owner_user_id = u.id
+     LEFT JOIN mechanics mech ON mech.user_id = u.id
      WHERE u.id = ?
      LIMIT 1`,
     [id]
@@ -53,43 +106,111 @@ export async function findUserById(id) {
   return sanitizeUser(rows[0]);
 }
 
-export async function createUserWithRole({ id, name, email, phone, passwordHash, role, location, shopName }) {
+export async function createUserWithRole({
+  id,
+  name,
+  email,
+  phone,
+  normalizedPhone = null,
+  passwordHash,
+  role,
+  location,
+  address = null,
+  shopName,
+  avatarUrl = null,
+}) {
   const conn = await pool.getConnection();
   try {
     await conn.beginTransaction();
 
-    const defaultAvatar =
-      'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=200&q=80';
+    const finalAvatar = avatarUrl || DEFAULT_USER_AVATAR;
+    const normPhone = normalizedPhone || normalizePhoneDigits(phone);
 
     await conn.query(
-      `INSERT INTO users (id, name, email, phone, password_hash, role, avatar_url, location, is_verified)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [id, name, email, phone, passwordHash, role, defaultAvatar, location, role === 'customer' ? 1 : 0]
+      `INSERT INTO users
+        (id, name, email, phone, normalized_phone, password_hash, role, avatar_url, location, is_verified, is_active, password_changed_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, NOW())`,
+      [id, name, email, phone, normPhone, passwordHash, role, finalAvatar, location, role === 'customer' ? 1 : 0]
     );
 
-    await conn.query(
-      `INSERT INTO user_profiles (user_id, preferred_language) VALUES (?, 'bn')`,
-      [id]
-    );
+    await conn.query(`INSERT INTO user_profiles (user_id, preferred_language) VALUES (?, 'bn')`, [id]);
+
+    if (address && address.trim().length >= 4) {
+      await conn.query(
+        `INSERT INTO addresses (user_id, label, recipient_name, phone, city, street_address, is_default)
+         VALUES (?, 'Primary Address', ?, ?, ?, ?, 1)`,
+        [id, name, phone || '+880', location.split(',')[0].trim() || 'Dhaka', address.trim()]
+      );
+    }
 
     if (role === 'merchant') {
       const merchantId = `shop-${Date.now()}`;
       await conn.query(
-        `INSERT INTO merchants (id, user_id, shop_name, city, address, location_label, phone, rating, verified, approval_status, badge)
-         VALUES (?, ?, ?, ?, ?, ?, ?, 4.5, 0, 'pending', 'New Merchant')`,
-        [merchantId, id, shopName || `${name}'s Spare Hub`, location.split(',')[0].trim() || 'Dhaka', location, location, phone]
+        `INSERT INTO merchants (id, user_id, shop_name, city, address, location_label, phone, image_url, rating, verified, approval_status, badge)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 4.5, 0, 'pending', 'New Merchant')`,
+        [
+          merchantId,
+          id,
+          shopName || `${name}'s Spare Hub`,
+          location.split(',')[0].trim() || 'Dhaka',
+          address || location,
+          location,
+          phone,
+          finalAvatar,
+        ]
       );
     } else if (role === 'individual_seller') {
       const sellerId = `ind-${Date.now()}`;
       await conn.query(
         `INSERT INTO individual_sellers (id, user_id, display_name, city, area, phone, nid_verified, approval_status, rating, active_listings)
          VALUES (?, ?, ?, ?, ?, ?, 0, 'pending', 4.5, 0)`,
-        [sellerId, id, name, location.split(',')[0].trim() || 'Dhaka', location, phone]
+        [sellerId, id, name, location.split(',')[0].trim() || 'Dhaka', address || location, phone]
+      );
+    } else if (role === 'garage_owner' && shopName) {
+      const garageId = `gar-${Date.now()}`;
+      const baseSlug = `${shopName}`
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/(^-|-$)/g, '')
+        .slice(0, 60);
+      await conn.query(
+        `INSERT INTO garages
+          (id, owner_user_id, name, slug, contact_phone, contact_email, address, city, area, logo_url, verification_status, rating, reviews_count)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', 0.00, 0)`,
+        [
+          garageId,
+          id,
+          shopName,
+          `${baseSlug || 'garage'}-${Date.now().toString().slice(-5)}`,
+          phone || '+880',
+          email,
+          address || location,
+          location.split(',')[0].trim() || 'Dhaka',
+          location.split(',')[1]?.trim() || location.split(',')[0].trim() || 'Dhaka',
+          finalAvatar,
+        ]
+      );
+    } else if (role === 'mechanic') {
+      const mechId = `mech-${Date.now()}`;
+      await conn.query(
+        `INSERT INTO mechanics
+          (id, user_id, full_name, profile_photo_url, phone, city, area, is_independent, is_available, verification_status, rating, reviews_count)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 1, 1, 'draft', 0.00, 0)`,
+        [
+          mechId,
+          id,
+          name,
+          finalAvatar,
+          phone || '+880',
+          location.split(',')[0].trim() || 'Dhaka',
+          address || location,
+        ]
       );
     }
 
     await conn.query('INSERT IGNORE INTO carts (user_id) VALUES (?)', [id]);
     await conn.query('INSERT IGNORE INTO wishlists (user_id) VALUES (?)', [id]);
+    await conn.query('INSERT IGNORE INTO notification_preferences (user_id) VALUES (?)', [id]);
 
     await conn.commit();
   } catch (err) {

@@ -18,6 +18,24 @@ router.get('/banners', async (_req, res, next) => {
   }
 });
 
+// Public platform maintenance status (non-sensitive)
+router.get('/system/public-status', async (_req, res, next) => {
+  try {
+    const [[row]] = await pool.query(
+      "SELECT platform_name, maintenance_mode, maintenance_message FROM platform_settings WHERE id = 'default' LIMIT 1"
+    );
+    return sendSuccess(res, {
+      data: {
+        platformName: row?.platform_name || 'PartsBondhu',
+        maintenanceMode: Boolean(row?.maintenance_mode),
+        maintenanceMessage: row?.maintenance_message || null,
+      },
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
 // Authenticated customer complaint submission
 router.post('/complaints', authenticate, writeRateLimiter, async (req, res, next) => {
   try {
@@ -26,7 +44,16 @@ router.post('/complaints', authenticate, writeRateLimiter, async (req, res, next
     if (subject.length < 4 || description.length < 8) {
       return next(new AppError('Subject and detailed description are required.', 400, 'VALIDATION_ERROR'));
     }
-    const category = ['counterfeit', 'damaged', 'delivery_issue', 'seller_conduct', 'payment', 'other'].includes(
+    const category = [
+      'counterfeit',
+      'damaged',
+      'delivery_issue',
+      'seller_conduct',
+      'payment',
+      'garage_service',
+      'mechanic_conduct',
+      'other',
+    ].includes(
       req.body.category
     )
       ? req.body.category

@@ -4,6 +4,7 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { MACHINE_TYPES, SUBSYSTEMS } from '../../data/mockData';
+import ProfileManager from '../../components/profile/ProfileManager';
 import { useAuth } from '../../context/AuthContext';
 import { useMarketplace } from '../../context/MarketplaceContext';
 import { marketplaceApi } from '../../services/marketplaceApi';
@@ -19,6 +20,7 @@ export default function SellerDashboard() {
   const [sellerListings, setSellerListings] = useState([]);
   const [sellerAnalytics, setSellerAnalytics] = useState(null);
   const [showAddForm, setShowAddForm] = useState(false);
+  const [showProfilePanel, setShowProfilePanel] = useState(false);
   const [imageFile, setImageFile] = useState(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -158,15 +160,26 @@ export default function SellerDashboard() {
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setShowAddForm(!showAddForm)}
-          className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-brand-orange hover:bg-brand-orange-hover text-white text-xs font-bold shadow-glow-orange transition-all"
-        >
-          <PlusCircle className="w-4 h-4" />
-          <span>{showAddForm ? 'Close Form' : 'List Used / New Part'}</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => setShowProfilePanel(!showProfilePanel)}
+            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-navy-800 hover:bg-navy-700 text-slate-100 text-xs font-bold border border-navy-700 transition-colors"
+          >
+            <span>{showProfilePanel ? 'Hide Profile & Security' : 'Profile & Security'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowAddForm(!showAddForm)}
+            className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-brand-orange hover:bg-brand-orange-hover text-white text-xs font-bold shadow-glow-orange transition-all"
+          >
+            <PlusCircle className="w-4 h-4" />
+            <span>{showAddForm ? 'Close Form' : 'List Used / New Part'}</span>
+          </button>
+        </div>
       </div>
+
+      {showProfilePanel && <ProfileManager />}
 
       {/* Add Used/New Listing Form */}
       {showAddForm && (
