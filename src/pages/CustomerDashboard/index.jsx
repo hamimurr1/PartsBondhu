@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import ProductCard from '../../components/products/ProductCard';
 import ProfileManager from '../../components/profile/ProfileManager';
+import RoleRepairWorkspace from '../../components/repairs/RoleRepairWorkspace';
 import { useAuth } from '../../context/AuthContext';
 import { useMarketplace } from '../../context/MarketplaceContext';
 import { marketplaceApi } from '../../services/marketplaceApi';
@@ -187,6 +188,7 @@ export default function CustomerDashboard() {
     { id: 'overview', label: 'Dashboard Overview', icon: <Package className="w-4 h-4" /> },
     { id: 'orders', label: 'My Orders', icon: <ShoppingBag className="w-4 h-4" /> },
     { id: 'bookings', label: 'Service Bookings', icon: <Calendar className="w-4 h-4" /> },
+    { id: 'repairs', label: 'Repairs & Invoices', icon: <Wrench className="w-4 h-4" /> },
     { id: 'vehicles', label: 'My Vehicles', icon: <Wrench className="w-4 h-4" /> },
     { id: 'track', label: 'Track Order', icon: <Truck className="w-4 h-4" /> },
     { id: 'wishlist', label: 'Wishlist Items', icon: <Heart className="w-4 h-4" /> },
@@ -736,6 +738,10 @@ export default function CustomerDashboard() {
             </div>
           )}
 
+          {currentTab === 'repairs' && (
+            <RoleRepairWorkspace roleMode="customer" bookings={serviceBookings} />
+          )}
+
           {currentTab === 'vehicles' && (
             <div className="space-y-6">
               <form onSubmit={handleSaveVehicle} className="bg-white rounded-3xl p-6 border border-slate-200 shadow-card space-y-4 text-xs">
@@ -763,9 +769,17 @@ export default function CustomerDashboard() {
                       <p className="font-bold text-navy-950">{v.brandName} {v.modelName} ({v.vehicleYear || '-'})</p>
                       <p className="text-slate-500">{v.registrationNo || v.fuelType} • {v.machineCategoryName || v.machineCategoryId}</p>
                     </div>
-                    <button type="button" onClick={() => handleDeleteVehicle(v.id)} className="p-2 rounded-lg text-rose-600 hover:bg-rose-50">
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                    <div className="flex items-center gap-2">
+                      <Link
+                        to={`/vehicles/${v.id}/history`}
+                        className="px-3 py-1.5 rounded-lg bg-[#14213D] text-white font-bold"
+                      >
+                        Repair History
+                      </Link>
+                      <button type="button" onClick={() => handleDeleteVehicle(v.id)} className="p-2 rounded-lg text-rose-600 hover:bg-rose-50">
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>

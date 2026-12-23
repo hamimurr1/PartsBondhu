@@ -12,11 +12,13 @@ import { useMarketplace } from '../../context/MarketplaceContext';
 import { useAuth } from '../../context/AuthContext';
 import { marketplaceApi } from '../../services/marketplaceApi';
 import ProviderModerationPanel from '../../components/admin/ProviderModerationPanel';
+import RepairOversightPanel from '../../components/repairs/RepairOversightPanel';
 
 const ADMIN_TABS = [
   { id: 'overview', label: 'Overview & Analytics' },
   { id: 'approvals', label: 'Approvals' },
   { id: 'providers', label: 'Garages & Mechanics' },
+  { id: 'repairs', label: 'Repairs, Invoices & Warranties' },
   { id: 'users', label: 'Users & Sellers' },
   { id: 'orders', label: 'Orders & Payments' },
   { id: 'delivery', label: 'Delivery & Couriers' },
@@ -962,6 +964,10 @@ export default function AdminDashboard() {
       {/* TAB 10: GARAGES & MECHANICS VERIFICATION & BOOKINGS */}
       {activeTab === 'providers' && (
         <ProviderModerationPanel mode="admin" />
+      )}
+
+      {activeTab === 'repairs' && (
+        <RepairOversightPanel mode="admin" />
       )}
 
       {/* TAB 9: AUDIT LOGS */}

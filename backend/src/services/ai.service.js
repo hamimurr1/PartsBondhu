@@ -230,10 +230,144 @@ export async function searchDatabaseParts(inquiry) {
   return items;
 }
 
-export async function handleAiChat({ message, inquiryState = {}, vehicleContext = {}, language = 'bn' }) {
+export async function handleAiChat({ message, inquiryState = {}, vehicleContext = {}, language = 'bn', actorUser = null }) {
   const q = message.toLowerCase().trim();
   const isBangla = language === 'bn';
   const timestamp = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+  // Phase 6: Authenticated, DB-backed Repair Job Card / Diagnosis / Estimate / Invoice / Warranty / History Queries
+  const hasRepairStatusIntent =
+    /\b(job\s*card|repair\s*status|estimate|invoice|bill|warranty|repair\s*history|diagnosis|cost\s*break|due|payment\s*status)\b/i.test(q) ||
+    q.includes('জব কার্ড') ||
+    q.includes('মেরামত') ||
+    q.includes('রিপেয়ার') ||
+    q.includes('রিপেয়ার') ||
+    q.includes('খরচ') ||
+    q.includes('বিল') ||
+    q.includes('ইনভয়েস') ||
+    q.includes('ইনভয়েস') ||
+    q.includes('এস্টিমেট') ||
+    q.includes('ওয়ারেন্টি') ||
+    q.includes('ওয়ারেন্টি') ||
+    q.includes('হিস্ট্রি');
+
+  if (hasRepairStatusIntent && !q.includes('difference') && !q.includes('পার্থক্য')) {
+    if (!actorUser?.id) {
+      return {
+        id: `meku-${Date.now()}`,
+        sender: 'ai',
+        isDemo: false,
+        source: 'auth-required',
+        outcomeState: 'not-found',
+        updatedInquiry: inquiryState,
+        textBn:
+          'আপনার গাড়ির জব কার্ড, ডায়াগনোসিস, এস্টিমেট, বিল বা ওয়ারেন্টি তথ্য দেখতে অনুগ্রহ করে আপনার PartsBondhu অ্যাকাউন্টে লগইন করুন। নিরাপত্তার জন্য অন্য কারো রিপেয়ার তথ্য দেখানো হয় না।',
+        textEn:
+          'Please log in to your PartsBondhu account so I can check your verified job cards, diagnosis, estimates, invoices, or warranties. Private repair records are never exposed to unauthenticated visitors.',
+        recommendedProducts: [],
+        suggestedActions: [{ label: isBangla ? 'লগইন করুন' : 'Sign In', to: '/login' }],
+        time: timestamp,
+      };
+    }
+
+    const [jobs] = await pool.query(
+      `SELECT rjc.id, rjc.job_card_number, rjc.repair_status, rjc.approval_status, rjc.diagnosis,
+              rjc.repair_recommendations, g.name AS garage_name,
+              cv.brand_name AS vehicle_brand, cv.model_name AS vehicle_model, cv.registration_no,
+              ri.id AS invoice_id, ri.invoice_number, ri.total_amount, ri.amount_paid, ri.amount_due, ri.payment_status,
+              re.id AS estimate_id, re.estimate_number, re.grand_total AS estimate_total, re.approval_status AS estimate_approval_status
+       FROM repair_job_cards rjc
+       LEFT JOIN garages g ON g.id = rjc.garage_id
+       LEFT JOIN customer_vehicles cv ON cv.id = rjc.vehicle_id
+       LEFT JOIN repair_invoices ri ON ri.job_card_id = rjc.id
+       LEFT JOIN repair_estimates re ON re.job_card_id = rjc.id AND re.approval_status != 'superseded'
+       WHERE rjc.customer_id = ?
+       ORDER BY rjc.updated_at DESC, re.revision_number DESC
+       LIMIT 3`,
+      [actorUser.id]
+    );
+
+    const [warranties] = await pool.query(
+      `SELECT rw.id, rw.warranty_type, rw.warranty_description, rw.end_date, rw.warranty_status, rjc.job_card_number
+       FROM repair_warranties rw
+       INNER JOIN repair_job_cards rjc ON rjc.id = rw.job_card_id
+       WHERE rw.customer_id = ?
+       ORDER BY rw.end_date DESC
+       LIMIT 3`,
+      [actorUser.id]
+    );
+
+    if (jobs.length === 0 && warranties.length === 0) {
+      return {
+        id: `meku-${Date.now()}`,
+        sender: 'ai',
+        isDemo: false,
+        source: 'mysql-database',
+        outcomeState: 'not-found',
+        updatedInquiry: inquiryState,
+        textBn:
+          'আপনার অ্যাকাউন্টে এখনো কোনো ডিজিটাল রিপেয়ার জব কার্ড বা ওয়ারেন্টি রেকর্ড পাওয়া যায়নি। চাইলে ভেরিফায়েড গ্যারেজে সার্ভিস বুক করতে পারেন।',
+        textEn:
+          'No digital repair job cards or warranties were found on your account yet. You can book a verified garage service anytime.',
+        recommendedProducts: [],
+        suggestedActions: [
+          { label: isBangla ? 'সার্ভিস বুক করুন' : 'Book a Service', to: '/book-service' },
+          { label: isBangla ? 'কাস্টমার ড্যাশবোর্ড' : 'Customer Dashboard', to: '/dashboard/customer' },
+        ],
+        time: timestamp,
+      };
+    }
+
+    const jobLinesBn = jobs.map(
+      (j) =>
+        `• **${j.job_card_number}** (${[j.vehicle_brand, j.vehicle_model].filter(Boolean).join(' ') || 'গাড়ি'}) — অবস্থা: **${j.repair_status}**${
+          j.diagnosis ? `\n  ডায়াগনোসিস: ${j.diagnosis}` : ''
+        }${
+          j.estimate_number ? `\n  এস্টিমেট (${j.estimate_number}): BDT ${Number(j.estimate_total).toLocaleString()} [${j.estimate_approval_status}]` : ''
+        }${
+          j.invoice_number ? `\n  ইনভয়েস (${j.invoice_number}): মোট BDT ${Number(j.total_amount).toLocaleString()} | বাকি BDT ${Number(j.amount_due).toLocaleString()} (${j.payment_status})` : ''
+        }`
+    );
+
+    const jobLinesEn = jobs.map(
+      (j) =>
+        `• **${j.job_card_number}** (${[j.vehicle_brand, j.vehicle_model].filter(Boolean).join(' ') || 'Vehicle'}) — Status: **${j.repair_status}**${
+          j.diagnosis ? `\n  Diagnosis: ${j.diagnosis}` : ''
+        }${
+          j.estimate_number ? `\n  Estimate (${j.estimate_number}): BDT ${Number(j.estimate_total).toLocaleString()} [${j.estimate_approval_status}]` : ''
+        }${
+          j.invoice_number ? `\n  Invoice (${j.invoice_number}): Total BDT ${Number(j.total_amount).toLocaleString()} | Due BDT ${Number(j.amount_due).toLocaleString()} (${j.payment_status})` : ''
+        }`
+    );
+
+    const warLinesBn = warranties.map(
+      (w) => `• ওয়ারেন্টি (${w.job_card_number}): ${w.warranty_description} — মেয়াদ ${String(w.end_date).slice(0, 10)} (${w.warranty_status})`
+    );
+    const warLinesEn = warranties.map(
+      (w) => `• Warranty (${w.job_card_number}): ${w.warranty_description} — Valid until ${String(w.end_date).slice(0, 10)} (${w.warranty_status})`
+    );
+
+    const actions = [];
+    if (jobs[0]) {
+      actions.push({ label: isBangla ? `জব কার্ড ${jobs[0].job_card_number} দেখুন` : `Open ${jobs[0].job_card_number}`, to: `/repair-jobs/${jobs[0].id}` });
+    }
+    actions.push({ label: isBangla ? 'ড্যাশবোর্ডে যান' : 'Customer Dashboard', to: '/dashboard/customer' });
+
+    return {
+      id: `meku-${Date.now()}`,
+      sender: 'ai',
+      isDemo: false,
+      source: 'mysql-database',
+      outcomeState: 'success',
+      updatedInquiry: inquiryState,
+      textBn: `আপনার অ্যাকাউন্টের সর্বশেষ ডাটাবেজ-ভেরিফায়েড রিপেয়ার তথ্য:\n\n${[...jobLinesBn, ...warLinesBn].join('\n')}`,
+      textEn: `Here is your live database-verified repair, estimate, invoice & warranty summary:\n\n${[...jobLinesEn, ...warLinesEn].join('\n')}`,
+      recommendedProducts: [],
+      repairContext: { jobs, warranties },
+      suggestedActions: actions,
+      time: timestamp,
+    };
+  }
 
   if (/^(hi|hello|hey|assalamu|salam|হ্যালো|হাই|সালাম|আসসালামু)/i.test(q) && q.split(/\s+/).length <= 6) {
     return {

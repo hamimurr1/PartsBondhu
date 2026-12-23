@@ -8,6 +8,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useMarketplace } from '../../context/MarketplaceContext';
 import { marketplaceApi, fetchPrivateDocumentUrl } from '../../services/marketplaceApi';
 import ProfileManager from '../../components/profile/ProfileManager';
+import RoleRepairWorkspace from '../../components/repairs/RoleRepairWorkspace';
 
 const TABS = [
   { id: 'overview', label: 'Overview' },
@@ -15,6 +16,7 @@ const TABS = [
   { id: 'skills', label: 'Skills & Availability' },
   { id: 'invitations', label: 'Garage Invitations' },
   { id: 'bookings', label: 'Assigned Bookings' },
+  { id: 'repairs', label: 'Repair Job Cards' },
   { id: 'verification', label: 'Verification Docs' },
   { id: 'account', label: 'Account & Security' },
 ];
@@ -574,6 +576,10 @@ export default function MechanicDashboardPage() {
               ))
             )}
           </div>
+        )}
+
+        {tab === 'repairs' && (
+          <RoleRepairWorkspace roleMode="mechanic" bookings={bookings} />
         )}
 
         {tab === 'verification' && (

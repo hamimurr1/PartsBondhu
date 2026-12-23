@@ -25,6 +25,7 @@ import { publicGarageRouter, garageOwnerRouter } from './garage.routes.js';
 import { publicMechanicRouter, mechanicWorkspaceRouter } from './mechanic.routes.js';
 import { vehicleRouter, bookingRouter } from './booking.routes.js';
 import serviceNetworkRoutes from './serviceNetwork.routes.js';
+import repairRoutes from './repair.routes.js';
 
 const router = Router();
 
@@ -71,5 +72,6 @@ router.use('/service-network', serviceNetworkRoutes);
 router.use('/', communityRoutes);
 router.use('/', reviewRoutes);
 router.use('/', productRoutes);
+router.use('/', repairRoutes);
 
 export default router;

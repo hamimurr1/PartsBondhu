@@ -27,6 +27,8 @@ import MechanicDetailPage from '../pages/Mechanics/MechanicDetail';
 import BookServicePage from '../pages/BookService';
 import GarageDashboardPage from '../pages/GarageDashboard';
 import MechanicDashboardPage from '../pages/MechanicDashboard';
+import RepairJobDetailPage from '../pages/RepairJobs/RepairJobDetail';
+import VehicleHistoryPage from '../pages/VehicleHistory';
 import AboutPage from '../pages/About';
 import AiAssistantPage from '../pages/AiAssistant';
 
@@ -74,6 +76,8 @@ export default function AppRoutes() {
         <Route path="seller-dashboard" element={<SellerDashboard />} />
         <Route path="garage-dashboard" element={<GarageDashboardPage />} />
         <Route path="mechanic-dashboard" element={<MechanicDashboardPage />} />
+        <Route path="repair-jobs/:id" element={<RepairJobDetailPage />} />
+        <Route path="vehicles/:vehicleId/history" element={<VehicleHistoryPage />} />
         <Route path="admin-dashboard" element={<AdminDashboard />} />
         <Route path="super-admin" element={<SuperAdminDashboard />} />
         <Route path="profile" element={<ProfilePage />} />

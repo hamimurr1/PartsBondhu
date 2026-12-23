@@ -8,6 +8,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useMarketplace } from '../../context/MarketplaceContext';
 import { marketplaceApi, fetchPrivateDocumentUrl } from '../../services/marketplaceApi';
 import ProfileManager from '../../components/profile/ProfileManager';
+import RoleRepairWorkspace from '../../components/repairs/RoleRepairWorkspace';
 
 const TABS = [
   { id: 'overview', label: 'Overview' },
@@ -15,6 +16,7 @@ const TABS = [
   { id: 'services', label: 'Services & Pricing' },
   { id: 'team', label: 'Mechanic Team' },
   { id: 'bookings', label: 'Service Bookings' },
+  { id: 'repairs', label: 'Job Cards & Invoices' },
   { id: 'verification', label: 'Verification Docs' },
   { id: 'account', label: 'Account & Security' },
 ];
@@ -297,7 +299,7 @@ export default function GarageDashboardPage() {
             </div>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <h1 className="font-heading font-bold text-xl sm:text-2xl">
+                <h1 className="font-heading font-bold text-xl sm:text-2xl !text-white">
                   {garage?.name || 'Register Your Garage Workshop'}
                 </h1>
                 {garage && (
@@ -687,6 +689,10 @@ export default function GarageDashboardPage() {
               ))
             )}
           </div>
+        )}
+
+        {tab === 'repairs' && (
+          <RoleRepairWorkspace roleMode="garage_owner" bookings={bookings} />
         )}
 
         {/* VERIFICATION DOCUMENTS */}

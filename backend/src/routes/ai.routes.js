@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { optionalAuth } from '../middleware/auth.middleware.js';
 import {
   aiPartsSearchController,
   capabilitiesController,
@@ -14,7 +15,7 @@ import { uploadPartImage } from '../middleware/upload.middleware.js';
 const router = Router();
 
 router.get('/capabilities', capabilitiesController);
-router.post('/chat', chatController);
+router.post('/chat', optionalAuth, chatController);
 router.get('/parts-search', aiPartsSearchController);
 router.get('/compatibility', compatibilityController);
 router.post('/vision-identify', uploadPartImage.single('image'), visionIdentifyController);

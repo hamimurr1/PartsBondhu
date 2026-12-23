@@ -9,8 +9,9 @@ const uploadPath = path.resolve(process.cwd(), env.uploadDir);
 const avatarUploadPath = path.join(uploadPath, 'avatars');
 const providerMediaUploadPath = path.join(uploadPath, 'providers');
 const privateDocsUploadPath = path.resolve(process.cwd(), 'private_uploads', 'provider-docs');
+const repairAttachmentsUploadPath = path.resolve(process.cwd(), 'private_uploads', 'repair-attachments');
 
-for (const dir of [uploadPath, avatarUploadPath, providerMediaUploadPath, privateDocsUploadPath]) {
+for (const dir of [uploadPath, avatarUploadPath, providerMediaUploadPath, privateDocsUploadPath, repairAttachmentsUploadPath]) {
   if (!fs.existsSync(dir)) {
     fs.mkdirSync(dir, { recursive: true });
   }
@@ -92,4 +93,18 @@ export const uploadVerificationDoc = multer({
   },
 });
 
-export { uploadPath, avatarUploadPath, providerMediaUploadPath, privateDocsUploadPath };
+export const uploadRepairAttachment = multer({
+  storage: createSafeStorage(repairAttachmentsUploadPath, 'rep'),
+  fileFilter: verificationDocFileFilter,
+  limits: {
+    fileSize: 5 * 1024 * 1024, // 5MB max for before/after repair & diagnostic attachments
+  },
+});
+
+export {
+  uploadPath,
+  avatarUploadPath,
+  providerMediaUploadPath,
+  privateDocsUploadPath,
+  repairAttachmentsUploadPath,
+};

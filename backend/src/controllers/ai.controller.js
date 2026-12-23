@@ -12,7 +12,7 @@ import { getVoiceMetadata, synthesizeMekuSpeech } from '../services/tts.service.
 export async function chatController(req, res, next) {
   try {
     const input = validateChatInput(req.body);
-    const reply = await handleAiChat(input);
+    const reply = await handleAiChat({ ...input, actorUser: req.user || null });
     return sendSuccess(res, {
       statusCode: 200,
       message: 'Meku response generated against live MySQL catalog.',

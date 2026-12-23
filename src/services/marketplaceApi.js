@@ -1,4 +1,4 @@
-import { apiRequest } from './apiClient';
+import { apiRequest, API_BASE_URL, getStoredToken } from './apiClient';
 
 export const marketplaceApi = {
   // Cart
@@ -347,7 +347,95 @@ export const marketplaceApi = {
     ).toString();
     return apiRequest(`/super-admin/service-bookings${qs ? `?${qs}` : ''}`);
   },
+
+  // --- Phase 6: Repair Management, Job Cards, Estimates, Invoices, Warranties & Vehicle History ---
+  getRepairJobs: (params = {}) => {
+    const qs = new URLSearchParams(
+      Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== '')
+    ).toString();
+    return apiRequest(`/repair-jobs${qs ? `?${qs}` : ''}`);
+  },
+  createRepairJob: (payload) => apiRequest('/repair-jobs', { method: 'POST', body: payload }),
+  getRepairJobById: (id) => apiRequest(`/repair-jobs/${encodeURIComponent(id)}`),
+  updateRepairDiagnosis: (id, payload) =>
+    apiRequest(`/repair-jobs/${encodeURIComponent(id)}/diagnosis`, { method: 'PATCH', body: payload }),
+  transitionRepairJobStatus: (id, status, note = '') =>
+    apiRequest(`/repair-jobs/${encodeURIComponent(id)}/status`, { method: 'PATCH', body: { status, note } }),
+  addRepairTask: (jobId, payload) =>
+    apiRequest(`/repair-jobs/${encodeURIComponent(jobId)}/tasks`, { method: 'POST', body: payload }),
+  updateRepairTask: (jobId, taskId, payload) =>
+    apiRequest(`/repair-jobs/${encodeURIComponent(jobId)}/tasks/${encodeURIComponent(taskId)}`, { method: 'PATCH', body: payload }),
+  deleteRepairTask: (jobId, taskId) =>
+    apiRequest(`/repair-jobs/${encodeURIComponent(jobId)}/tasks/${encodeURIComponent(taskId)}`, { method: 'DELETE' }),
+  uploadRepairAttachment: (jobId, formData) =>
+    apiRequest(`/repair-jobs/${encodeURIComponent(jobId)}/attachments`, { method: 'POST', body: formData }),
+  addRepairPart: (jobId, payload) =>
+    apiRequest(`/repair-jobs/${encodeURIComponent(jobId)}/parts`, { method: 'POST', body: payload }),
+  updateRepairPart: (jobId, partRowId, payload) =>
+    apiRequest(`/repair-jobs/${encodeURIComponent(jobId)}/parts/${encodeURIComponent(partRowId)}`, { method: 'PATCH', body: payload }),
+  deleteRepairPart: (jobId, partRowId) =>
+    apiRequest(`/repair-jobs/${encodeURIComponent(jobId)}/parts/${encodeURIComponent(partRowId)}`, { method: 'DELETE' }),
+  orderRepairParts: (jobId, payload = {}) =>
+    apiRequest(`/repair-jobs/${encodeURIComponent(jobId)}/parts/order`, { method: 'POST', body: payload }),
+  addRepairLabour: (jobId, payload) =>
+    apiRequest(`/repair-jobs/${encodeURIComponent(jobId)}/labour`, { method: 'POST', body: payload }),
+  deleteRepairLabour: (jobId, labourId) =>
+    apiRequest(`/repair-jobs/${encodeURIComponent(jobId)}/labour/${encodeURIComponent(labourId)}`, { method: 'DELETE' }),
+
+  createRepairEstimate: (jobId, payload) =>
+    apiRequest(`/repair-jobs/${encodeURIComponent(jobId)}/estimates`, { method: 'POST', body: payload }),
+  sendRepairEstimate: (estimateId) =>
+    apiRequest(`/repair-estimates/${encodeURIComponent(estimateId)}/send`, { method: 'POST' }),
+  respondRepairEstimate: (estimateId, payload) =>
+    apiRequest(`/repair-estimates/${encodeURIComponent(estimateId)}/respond`, { method: 'POST', body: payload }),
+
+  generateRepairInvoice: (jobId, payload = {}) =>
+    apiRequest(`/repair-jobs/${encodeURIComponent(jobId)}/invoices`, { method: 'POST', body: payload }),
+  getRepairInvoices: () => apiRequest('/repair-invoices'),
+  getRepairInvoiceById: (id) => apiRequest(`/repair-invoices/${encodeURIComponent(id)}`),
+  payRepairInvoice: (invoiceId, payload) =>
+    apiRequest(`/repair-invoices/${encodeURIComponent(invoiceId)}/payments`, { method: 'POST', body: payload }),
+  verifyRepairPayment: (paymentId) =>
+    apiRequest(`/repair-payments/${encodeURIComponent(paymentId)}/verify`, { method: 'PATCH' }),
+
+  issueRepairWarranty: (jobId, payload) =>
+    apiRequest(`/repair-jobs/${encodeURIComponent(jobId)}/warranties`, { method: 'POST', body: payload }),
+  getRepairWarranties: (params = {}) => {
+    const qs = new URLSearchParams(
+      Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== '')
+    ).toString();
+    return apiRequest(`/repair-warranties${qs ? `?${qs}` : ''}`);
+  },
+  submitWarrantyClaim: (warrantyId, payload) =>
+    apiRequest(`/repair-warranties/${encodeURIComponent(warrantyId)}/claims`, { method: 'POST', body: payload }),
+  reviewWarrantyClaim: (claimId, payload) =>
+    apiRequest(`/repair-warranty-claims/${encodeURIComponent(claimId)}/review`, { method: 'PATCH', body: payload }),
+
+  getVehicleRepairHistory: (vehicleId) =>
+    apiRequest(`/vehicles/${encodeURIComponent(vehicleId)}/history`),
+  getGarageRepairAnalytics: () => apiRequest('/repair-analytics/garage'),
+  getAdminRepairOverview: () => apiRequest('/admin/repairs/overview'),
+  getSuperAdminRepairOverview: () => apiRequest('/super-admin/repairs/overview'),
 };
+
+export async function downloadProtectedPdf(apiPath, fallbackFilename = 'partsbondhu-invoice.pdf') {
+  const token = getStoredToken();
+  const res = await fetch(`${API_BASE_URL}${apiPath}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (!res.ok) {
+    throw new Error('Unable to authorize PDF invoice download.');
+  }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = fallbackFilename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
 
 export async function fetchPrivateDocumentUrl(viewPath) {
   const token = typeof window !== 'undefined' ? window.localStorage.getItem('partsbondhu_token') : null;

@@ -630,7 +630,7 @@ export async function runSeeds() {
           '18,000km periodic engine oil flush, spark plug gap check and chain tension adjustment.',
           'Mirpur DOHS, Dhaka', DATE_SUB(CURDATE(), INTERVAL 5 DAY), '11:00 AM',
           DATE_SUB(CURDATE(), INTERVAL 5 DAY), '11:00 AM', 'completed', DATE_SUB(NOW(), INTERVAL 5 DAY))
-       ON DUPLICATE KEY UPDATE status=VALUES(status)`
+       ON DUPLICATE KEY UPDATE status=VALUES(status), customer_vehicle_id=VALUES(customer_vehicle_id)`
     );
 
     await conn.query(
@@ -645,6 +645,85 @@ export async function runSeeds() {
        VALUES ('BK-SEED-001', 'user-001', 'gar-dhaka-01', 'mech-dhaka-01', 5,
                'Exact torque check on Yamaha FZ-S and transparent 850 BDT billing. Highly recommended.', 'published')
        ON DUPLICATE KEY UPDATE comment=VALUES(comment)`
+    );
+
+    // 8. Phase 6 Seed: Digital Job Card, Tasks, Estimate, Invoice, Cash Payment & Service Warranty for BK-SEED-001
+    await conn.query(
+      `INSERT INTO repair_job_cards
+        (id, job_card_number, booking_id, customer_id, vehicle_id, garage_id, assigned_mechanic_id,
+         customer_reported_problem, diagnosis, inspection_notes, repair_recommendations,
+         diagnostic_fee_authorized, actual_start_date, actual_completion_date, repair_status, approval_status, closed_at)
+       VALUES
+        ('JOB-SEED-001', 'PB-JC-1001', 'BK-SEED-001', 'user-001', 'veh-001', 'gar-dhaka-01', 'mech-dhaka-01',
+         '18,000km periodic engine oil flush, spark plug gap check and chain tension adjustment.',
+         'Oil viscosity degraded at 18,400km; drive chain slack measured 38mm (spec 25-30mm); front brake pads 65% remaining.',
+         'Battery 12.7V healthy, fork seals dry, coolant & airbox dust cleared.',
+         'Recommend replacing chain sprocket kit around 22,000km milestone.',
+         1, DATE_SUB(NOW(), INTERVAL 5 DAY), DATE_SUB(NOW(), INTERVAL 5 DAY), 'closed', 'approved', DATE_SUB(NOW(), INTERVAL 5 DAY))
+       ON DUPLICATE KEY UPDATE repair_status=VALUES(repair_status), vehicle_id=VALUES(vehicle_id)`
+    );
+
+    await conn.query(
+      `INSERT IGNORE INTO repair_job_tasks
+        (id, job_card_id, task_title, task_description, assigned_mechanic_id, task_status, task_notes, started_at, completed_at)
+       VALUES
+        ('RJT-SEED-01', 'JOB-SEED-001', 'Engine Oil Flush & Filter Check', 'Drained old oil and torqued drain bolt to 20 Nm.', 'mech-dhaka-01', 'completed', 'Clean magnetic drain plug.', DATE_SUB(NOW(), INTERVAL 5 DAY), DATE_SUB(NOW(), INTERVAL 5 DAY)),
+        ('RJT-SEED-02', 'JOB-SEED-001', 'Chain Slack & Brake Inspection', 'Adjusted chain slack to 28mm and lubricated O-rings.', 'mech-dhaka-01', 'completed', 'Test ridden 1km without rattle.', DATE_SUB(NOW(), INTERVAL 5 DAY), DATE_SUB(NOW(), INTERVAL 5 DAY))`
+    );
+
+    await conn.query(
+      `INSERT INTO repair_labour_charges (id, job_card_id, mechanic_id, labour_description, hours, rate, total_amount)
+       VALUES ('RLC-SEED-01', 'JOB-SEED-001', 'mech-dhaka-01', 'Full Synthetic Periodic Tune-Up & Chain Calibration', 1.00, 850.00, 850.00)
+       ON DUPLICATE KEY UPDATE total_amount=VALUES(total_amount)`
+    );
+
+    await conn.query(
+      `INSERT INTO repair_estimates
+        (id, job_card_id, estimate_number, revision_number, parts_total, labour_total, additional_charges, discount, tax, grand_total, notes, approval_status, customer_approved_at, created_by)
+       VALUES
+        ('EST-SEED-01', 'JOB-SEED-001', 'PB-EST-1001-R1', 1, 0.00, 850.00, 0.00, 0.00, 0.00, 850.00, 'Standard periodic tune-up labour rate.', 'approved', DATE_SUB(NOW(), INTERVAL 5 DAY), 'user-004')
+       ON DUPLICATE KEY UPDATE grand_total=VALUES(grand_total)`
+    );
+
+    await conn.query(
+      `INSERT INTO repair_invoices
+        (id, job_card_id, invoice_number, customer_id, garage_id, subtotal, discount, tax, total_amount, amount_paid, amount_due, payment_status, invoice_status, issued_at)
+       VALUES
+        ('INV-SEED-01', 'JOB-SEED-001', 'PB-INV-1001', 'user-001', 'gar-dhaka-01', 850.00, 0.00, 0.00, 850.00, 850.00, 0.00, 'paid', 'paid', DATE_SUB(NOW(), INTERVAL 5 DAY))
+       ON DUPLICATE KEY UPDATE payment_status=VALUES(payment_status)`
+    );
+
+    await conn.query(
+      `INSERT IGNORE INTO repair_invoice_items (id, invoice_id, item_type, description, quantity, unit_price, total_price, reference_id)
+       VALUES ('RII-SEED-01', 'INV-SEED-01', 'labour', 'Full Synthetic Periodic Tune-Up & Chain Calibration', 1.00, 850.00, 850.00, 'RLC-SEED-01')`
+    );
+
+    await conn.query(
+      `INSERT INTO repair_payments
+        (id, invoice_id, customer_id, amount, payment_method, provider_mode, transaction_reference, payment_status, recorded_by, paid_at)
+       VALUES
+        ('RPAY-SEED-01', 'INV-SEED-01', 'user-001', 850.00, 'cash', 'cash_counter', 'CASH-SEED-1001', 'verified', 'user-004', DATE_SUB(NOW(), INTERVAL 5 DAY))
+       ON DUPLICATE KEY UPDATE payment_status=VALUES(payment_status)`
+    );
+
+    await conn.query(
+      `INSERT INTO repair_warranties
+        (id, job_card_id, customer_id, vehicle_id, warranty_type, warranty_description, start_date, end_date, warranty_status, terms)
+       VALUES
+        ('RW-SEED-01', 'JOB-SEED-001', 'user-001', 'veh-001', 'repair_service',
+         '30-Day Periodic Tune-Up & Chain Calibration Workmanship Warranty',
+         DATE_SUB(CURDATE(), INTERVAL 5 DAY), DATE_ADD(CURDATE(), INTERVAL 25 DAY), 'active',
+         'Covers chain tension slip and drain plug workmanship defects within 30 days or 1,000km.')
+       ON DUPLICATE KEY UPDATE warranty_status=VALUES(warranty_status), vehicle_id=VALUES(vehicle_id)`
+    );
+
+    await conn.query(
+      `INSERT IGNORE INTO repair_job_status_history (job_card_id, old_status, new_status, changed_by, note)
+       VALUES
+        ('JOB-SEED-001', NULL, 'created', 'user-004', 'Digital job card initialized from accepted booking PB-SRV-1001.'),
+        ('JOB-SEED-001', 'created', 'approved', 'user-001', 'Customer approved 850 BDT periodic service estimate.'),
+        ('JOB-SEED-001', 'approved', 'completed', 'user-005', 'All inspection & tune-up tasks completed.'),
+        ('JOB-SEED-001', 'completed', 'closed', 'user-004', 'Final invoice PB-INV-1001 paid in full and warranty issued.')`
     );
 
     await conn.commit();

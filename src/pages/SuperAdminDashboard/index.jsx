@@ -14,11 +14,13 @@ import { useMarketplace } from '../../context/MarketplaceContext';
 import { marketplaceApi } from '../../services/marketplaceApi';
 import { API_BASE_URL, getStoredToken } from '../../services/apiClient';
 import ProviderModerationPanel from '../../components/admin/ProviderModerationPanel';
+import RepairOversightPanel from '../../components/repairs/RepairOversightPanel';
 
 const NAV_ITEMS = [
   { id: 'overview', label: 'Platform Overview', icon: LayoutDashboard },
   { id: 'users', label: 'Global Users', icon: Users },
   { id: 'providers', label: 'Garages & Mechanics', icon: Truck },
+  { id: 'repairs', label: 'Repairs & Invoices', icon: Settings },
   { id: 'orders', label: 'Orders & CSV', icon: ShoppingBag },
   { id: 'products', label: 'Products & Inventory', icon: Package },
   { id: 'payments', label: 'Financials & Payments', icon: CreditCard },
@@ -925,6 +927,10 @@ export default function SuperAdminDashboard() {
 
         {activeTab === 'providers' && (
           <ProviderModerationPanel mode="super_admin" />
+        )}
+
+        {activeTab === 'repairs' && (
+          <RepairOversightPanel mode="super_admin" />
         )}
       </main>
 
