@@ -2,14 +2,19 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import multer from 'multer';
+import { fileURLToPath } from 'node:url';
 import { env } from '../config/env.js';
 import { AppError } from '../utils/apiResponse.js';
 
-const uploadPath = path.resolve(process.cwd(), env.uploadDir);
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const BACKEND_ROOT = path.resolve(__dirname, '../..');
+
+// Always anchor storage directories to backend/ regardless of process.cwd()
+const uploadPath = path.resolve(BACKEND_ROOT, env.uploadDir);
 const avatarUploadPath = path.join(uploadPath, 'avatars');
 const providerMediaUploadPath = path.join(uploadPath, 'providers');
-const privateDocsUploadPath = path.resolve(process.cwd(), 'private_uploads', 'provider-docs');
-const repairAttachmentsUploadPath = path.resolve(process.cwd(), 'private_uploads', 'repair-attachments');
+const privateDocsUploadPath = path.resolve(BACKEND_ROOT, 'private_uploads', 'provider-docs');
+const repairAttachmentsUploadPath = path.resolve(BACKEND_ROOT, 'private_uploads', 'repair-attachments');
 
 for (const dir of [uploadPath, avatarUploadPath, providerMediaUploadPath, privateDocsUploadPath, repairAttachmentsUploadPath]) {
   if (!fs.existsSync(dir)) {

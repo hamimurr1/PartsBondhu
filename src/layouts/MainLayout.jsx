@@ -6,6 +6,7 @@ import Footer from '../components/layout/Footer';
 import Toast from '../components/common/Toast';
 import ScrollToTop from '../components/common/ScrollToTop';
 import AiAssistantDrawer from '../components/common/AiAssistantDrawer';
+import ForcePasswordChangeModal from '../components/auth/ForcePasswordChangeModal';
 
 export default function MainLayout() {
   return (
@@ -32,6 +33,9 @@ export default function MainLayout() {
 
       {/* Omnipresent AI Spare Parts Assistant */}
       <AiAssistantDrawer />
+
+      {/* Enforced First-Login Password Change Modal */}
+      <ForcePasswordChangeModal />
     </div>
   );
 }

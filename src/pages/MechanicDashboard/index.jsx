@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Wrench, ShieldCheck, Calendar, FileText, Upload, Plus, Trash2, Check, X,
   Clock, RefreshCw, Eye, Building2, Navigation,
@@ -9,6 +9,14 @@ import { useMarketplace } from '../../context/MarketplaceContext';
 import { marketplaceApi, fetchPrivateDocumentUrl } from '../../services/marketplaceApi';
 import ProfileManager from '../../components/profile/ProfileManager';
 import RoleRepairWorkspace from '../../components/repairs/RoleRepairWorkspace';
+import {
+  RescheduleStatusBanner,
+  RescheduleRequestForm,
+  BookingHistoryAccordion,
+  BOOKING_TIME_SLOTS,
+  formatShortDate,
+  getDhakaTodayDate,
+} from '../../components/bookings/BookingRescheduleWidgets';
 
 const TABS = [
   { id: 'overview', label: 'Overview' },
@@ -34,11 +42,25 @@ const DEFAULT_DAYS = [
 export default function MechanicDashboardPage() {
   const { user, isLoggedIn, authSource, showToast } = useAuth();
   const { formatPrice } = useMarketplace();
+  const navigate = useNavigate();
   const isApiMechanic = Boolean(isLoggedIn && authSource === 'api' && user?.role === 'mechanic');
 
-  const [tab, setTab] = useState('overview');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialTab = searchParams.get('tab');
+  const [tab, setTabState] = useState(TABS.some((t) => t.id === initialTab) ? initialTab : 'overview');
+  const setTab = (nextTab) => {
+    setTabState(nextTab);
+    setSearchParams({ tab: nextTab });
+  };
+  useEffect(() => {
+    const qTab = searchParams.get('tab');
+    if (qTab && TABS.some((t) => t.id === qTab) && qTab !== tab) {
+      setTabState(qTab);
+    }
+  }, [searchParams]);
   const [ws, setWs] = useState({ mechanic: null, skills: [], availability: [], invitations: [], documents: [] });
   const [bookings, setBookings] = useState([]);
+  const [jobCardsByBooking, setJobCardsByBooking] = useState({});
   const [meta, setMeta] = useState({ serviceCategories: [] });
   const [loading, setLoading] = useState(false);
 
@@ -70,19 +92,28 @@ export default function MechanicDashboardPage() {
   const [schedule, setSchedule] = useState(DEFAULT_DAYS);
   const [docForm, setDocForm] = useState({ docType: 'technical_certificate', title: '' });
   const [docFile, setDocFile] = useState(null);
-  const [rescheduleTarget, setRescheduleTarget] = useState({ bookingId: '', date: '', slot: '03:00 PM', note: '' });
+  const [rescheduleTarget, setRescheduleTarget] = useState({ bookingId: '', proposedDate: '', proposedTimeSlot: '03:00 PM', note: '' });
+  const [bookingSubmitting, setBookingSubmitting] = useState(false);
 
   const loadWorkspace = useCallback(async () => {
     if (!isApiMechanic) return;
     setLoading(true);
     try {
-      const [wsRes, bkRes, metaRes] = await Promise.allSettled([
+      const [wsRes, bkRes, metaRes, jcRes] = await Promise.allSettled([
         marketplaceApi.getMechanicWorkspace(),
         marketplaceApi.getMechanicBookings(),
         marketplaceApi.getServiceNetworkMeta(),
+        marketplaceApi.getRepairJobs(),
       ]);
       if (metaRes.status === 'fulfilled' && metaRes.value?.data) setMeta(metaRes.value.data);
       if (bkRes.status === 'fulfilled' && bkRes.value?.data?.bookings) setBookings(bkRes.value.data.bookings);
+      if (jcRes.status === 'fulfilled' && jcRes.value?.data?.jobCards) {
+        const map = {};
+        for (const jc of jcRes.value.data.jobCards) {
+          if (jc.bookingId) map[jc.bookingId] = jc;
+        }
+        setJobCardsByBooking(map);
+      }
       if (wsRes.status === 'fulfilled' && wsRes.value?.data) {
         const d = wsRes.value.data;
         setWs(d);
@@ -227,14 +258,48 @@ export default function MechanicDashboardPage() {
   };
 
   const handleBookingAction = async (bookingId, payload) => {
+    setBookingSubmitting(true);
     try {
       await marketplaceApi.transitionServiceBooking(bookingId, payload);
       showToast('Booking status updated!');
-      setRescheduleTarget({ bookingId: '', date: '', slot: '03:00 PM', note: '' });
+      setRescheduleTarget({ bookingId: '', proposedDate: '', proposedTimeSlot: '03:00 PM', note: '' });
       loadWorkspace();
     } catch (err) {
       showToast(err.message || 'Unable to update booking.', 'error');
+    } finally {
+      setBookingSubmitting(false);
     }
+  };
+
+  const handleCreateJobCardDirect = async (bk) => {
+    setBookingSubmitting(true);
+    try {
+      const res = await marketplaceApi.createRepairJob({
+        bookingId: bk.id,
+        assignedMechanicId: bk.assignedMechanicId || bk.mechanicId || null,
+      });
+      const created = res?.data?.jobCard;
+      showToast(`Digital job card ${created?.jobCardNumber || ''} created!`);
+      if (created?.id) navigate(`/repair-jobs/${created.id}`);
+      else loadWorkspace();
+    } catch (err) {
+      showToast(err.message || 'Unable to create job card.', 'error');
+    } finally {
+      setBookingSubmitting(false);
+    }
+  };
+
+  const openMechanicRescheduleForm = (bk) => {
+    const today = getDhakaTodayDate();
+    const curDate = formatShortDate(bk.scheduledDate || bk.preferredDate);
+    const curSlot = bk.scheduledTimeSlot || bk.preferredTimeSlot || '';
+    const altSlot = BOOKING_TIME_SLOTS.find((s) => s.toLowerCase() !== curSlot.toLowerCase()) || '03:00 PM';
+    setRescheduleTarget({
+      bookingId: bk.id,
+      proposedDate: curDate && curDate >= today ? curDate : today,
+      proposedTimeSlot: altSlot,
+      note: '',
+    });
   };
 
   if (!isLoggedIn || authSource !== 'api' || user?.role !== 'mechanic') {
@@ -255,6 +320,10 @@ export default function MechanicDashboardPage() {
 
   const mech = ws.mechanic;
   const pendingInvites = (ws.invitations || []).filter((i) => i.status === 'invited');
+  const pendingScheduleChanges = bookings.filter((b) => b.status === 'reschedule_requested').length;
+  const confirmedScheduleUpdates = bookings.filter(
+    (b) => b.rescheduleInfo?.state === 'accepted' && ['confirmed', 'in_progress', 'completed'].includes(b.status)
+  ).length;
 
   return (
     <div className="bg-[#F3F5F8] min-h-screen py-8">
@@ -268,9 +337,15 @@ export default function MechanicDashboardPage() {
             />
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <h1 className="font-heading font-bold text-xl sm:text-2xl">{mech?.fullName || user.name}</h1>
-                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-white/10 text-[#C5A46D] border border-white/20">
-                  {mech?.verificationStatus || 'draft'}
+                <h1 className="font-heading font-bold text-xl sm:text-2xl !text-white">{mech?.fullName || user.name}</h1>
+                <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase border ${
+                  mech?.verificationStatus === 'approved'
+                    ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40'
+                    : ['rejected', 'suspended'].includes(mech?.verificationStatus)
+                      ? 'bg-rose-500/20 text-rose-200 border-rose-400/40'
+                      : 'bg-amber-500/20 text-amber-200 border-amber-400/40'
+                }`}>
+                  {mech?.verificationStatus === 'pending' ? 'Pending Verification' : (mech?.verificationStatus || 'draft')}
                 </span>
               </div>
               <p className="text-xs text-[#AEBBCB] mt-0.5">
@@ -304,6 +379,11 @@ export default function MechanicDashboardPage() {
               {t.label}
               {t.id === 'invitations' && pendingInvites.length > 0 ? ` (${pendingInvites.length})` : ''}
               {t.id === 'bookings' && bookings.length > 0 ? ` (${bookings.length})` : ''}
+              {t.id === 'bookings' && pendingScheduleChanges > 0 && (
+                <span className="ml-1.5 px-1.5 py-0.5 rounded-full bg-amber-500 text-white text-[10px]">
+                  {pendingScheduleChanges} pending
+                </span>
+              )}
             </button>
           ))}
         </div>
@@ -311,13 +391,36 @@ export default function MechanicDashboardPage() {
         {tab === 'overview' && (
           <div className="space-y-6">
             {mech?.verificationStatus !== 'approved' && (
-              <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-amber-900">
-                <p>
-                  <strong>Verification Status:</strong> {mech?.verificationStatus || 'draft'}. Complete your profile and upload a technical certificate / NID to appear as a verified mechanic.
-                </p>
-                <button type="button" onClick={() => handleSaveProfile(null, true)} className="px-4 py-2 rounded-xl bg-[#C92A2A] text-white font-bold shrink-0">
-                  Submit for Verification
-                </button>
+              <div className={`border rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs ${
+                ['rejected', 'suspended'].includes(mech?.verificationStatus)
+                  ? 'bg-rose-50 border-rose-200 text-rose-900'
+                  : 'bg-amber-50 border-amber-200 text-amber-900'
+              }`}>
+                <div className="space-y-1">
+                  <p>
+                    <strong>Verification Status:</strong>{' '}
+                    {mech?.verificationStatus === 'pending'
+                      ? 'Pending Verification — awaiting admin review before appearing in public discovery.'
+                      : mech?.verificationStatus === 'rejected'
+                        ? 'Rejected — please review the note below, update your profile, and resubmit.'
+                        : mech?.verificationStatus === 'suspended'
+                          ? 'Suspended — your profile is currently hidden from public discovery.'
+                          : `${mech?.verificationStatus || 'draft'}. Complete your profile and upload a technical certificate / NID to appear as a verified mechanic.`}
+                  </p>
+                  {mech?.verificationNotes && (
+                    <p><strong>Admin note:</strong> {mech.verificationNotes}</p>
+                  )}
+                </div>
+                <div className="flex gap-2 shrink-0">
+                  <button type="button" onClick={() => setTab('profile')} className="px-3.5 py-2 rounded-xl bg-[#14213D] text-white font-bold">
+                    Edit Profile
+                  </button>
+                  {(!mech || ['draft', 'rejected'].includes(mech.verificationStatus)) && (
+                    <button type="button" onClick={() => handleSaveProfile(null, true)} className="px-4 py-2 rounded-xl bg-[#C92A2A] text-white font-bold">
+                      Submit for Verification
+                    </button>
+                  )}
+                </div>
               </div>
             )}
 
@@ -333,6 +436,11 @@ export default function MechanicDashboardPage() {
               <div className="bg-white p-5 rounded-3xl border border-slate-200">
                 <span className="text-[11px] font-bold uppercase text-slate-400">Assigned Bookings</span>
                 <div className="font-heading font-bold text-2xl text-[#14213D] mt-1">{bookings.length}</div>
+                {(pendingScheduleChanges > 0 || confirmedScheduleUpdates > 0) && (
+                  <p className="text-[11px] text-amber-700 font-semibold mt-1">
+                    {pendingScheduleChanges} pending change • {confirmedScheduleUpdates} confirmed update
+                  </p>
+                )}
               </div>
               <div className="bg-white p-5 rounded-3xl border border-slate-200">
                 <span className="text-[11px] font-bold uppercase text-slate-400">Availability</span>
@@ -517,61 +625,154 @@ export default function MechanicDashboardPage() {
 
         {tab === 'bookings' && (
           <div className="bg-white rounded-3xl p-6 border border-slate-200 space-y-4">
-            <h2 className="font-heading font-bold text-lg text-[#14213D] flex items-center gap-2">
-              <Calendar className="w-5 h-5 text-[#C92A2A]" /> Assigned &amp; Direct Bookings ({bookings.length})
-            </h2>
-
-            {rescheduleTarget.bookingId && (
-              <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 space-y-3 text-xs">
-                <p className="font-bold text-amber-900">Propose Alternative Appointment Slot</p>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                  <input type="date" value={rescheduleTarget.date} onChange={(e) => setRescheduleTarget({ ...rescheduleTarget, date: e.target.value })} className="px-3 py-2 rounded-xl border border-amber-300 bg-white" />
-                  <input value={rescheduleTarget.slot} onChange={(e) => setRescheduleTarget({ ...rescheduleTarget, slot: e.target.value })} className="px-3 py-2 rounded-xl border border-amber-300 bg-white" />
-                  <input value={rescheduleTarget.note} onChange={(e) => setRescheduleTarget({ ...rescheduleTarget, note: e.target.value })} placeholder="Reason" className="px-3 py-2 rounded-xl border border-amber-300 bg-white" />
-                </div>
-                <div className="flex gap-2">
-                  <button type="button" onClick={() => handleBookingAction(rescheduleTarget.bookingId, { status: 'reschedule_requested', proposedDate: rescheduleTarget.date, proposedTimeSlot: rescheduleTarget.slot, note: rescheduleTarget.note })} className="px-3 py-1.5 rounded-lg bg-[#14213D] text-white font-bold">Send Proposal</button>
-                  <button type="button" onClick={() => setRescheduleTarget({ bookingId: '', date: '', slot: '03:00 PM', note: '' })} className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white font-bold">Cancel</button>
-                </div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-heading font-bold text-lg text-[#14213D] flex items-center gap-2">
+                <Calendar className="w-5 h-5 text-[#C92A2A]" /> Assigned &amp; Direct Bookings ({bookings.length})
+              </h2>
+              <div className="flex flex-wrap gap-2 text-[11px] font-bold">
+                <span className="px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
+                  Pending Schedule Changes: {pendingScheduleChanges}
+                </span>
+                <span className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
+                  Confirmed Schedule Updates: {confirmedScheduleUpdates}
+                </span>
               </div>
-            )}
+            </div>
+
+            {rescheduleTarget.bookingId && (() => {
+              const targetBooking = bookings.find((b) => b.id === rescheduleTarget.bookingId);
+              if (!targetBooking) return null;
+              return (
+                <RescheduleRequestForm
+                  title="Propose Alternative Appointment Slot"
+                  booking={targetBooking}
+                  formState={rescheduleTarget}
+                  onChange={setRescheduleTarget}
+                  submitting={bookingSubmitting}
+                  submitLabel="Send Proposal"
+                  onCancel={() => setRescheduleTarget({ bookingId: '', proposedDate: '', proposedTimeSlot: '03:00 PM', note: '' })}
+                  onSubmit={() =>
+                    handleBookingAction(rescheduleTarget.bookingId, {
+                      status: 'reschedule_requested',
+                      proposedDate: rescheduleTarget.proposedDate,
+                      proposedTimeSlot: rescheduleTarget.proposedTimeSlot,
+                      note: rescheduleTarget.note,
+                    })
+                  }
+                />
+              );
+            })()}
 
             {bookings.length === 0 ? (
               <p className="text-xs text-slate-500 text-center py-8">No bookings assigned yet.</p>
             ) : (
               bookings.map((bk) => (
-                <div key={bk.id} className="p-4 rounded-2xl border border-slate-200 space-y-2 text-xs">
+                <div key={bk.id} className="p-4 rounded-2xl border border-slate-200 space-y-3 text-xs">
                   <div className="flex flex-wrap justify-between gap-2">
                     <div>
                       <span className="font-mono font-bold text-[#14213D]">#{bk.bookingCode}</span>
-                      <span className="ml-2 px-2 py-0.5 rounded-full bg-slate-100 text-[#14213D] font-bold uppercase text-[10px]">{bk.status.replace(/_/g, ' ')}</span>
+                      <span className="ml-2 px-2 py-0.5 rounded-full bg-slate-100 text-[#14213D] font-bold uppercase text-[10px]">
+                        {bk.status.replace(/_/g, ' ')}
+                      </span>
+                      {bk.status === 'reschedule_requested' && (
+                        <span className="ml-2 px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300 font-bold uppercase text-[10px]">
+                          Pending Schedule Change
+                        </span>
+                      )}
+                      {bk.status !== 'reschedule_requested' && bk.rescheduleInfo?.state === 'accepted' && (
+                        <span className="ml-2 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 font-bold uppercase text-[10px]">
+                          Confirmed Schedule Update
+                        </span>
+                      )}
                       <h4 className="font-bold text-sm text-[#14213D] mt-1">{bk.serviceName}</h4>
                       <p className="text-slate-500">Customer: {bk.customerName} ({bk.customerPhone}) • {bk.vehicleBrand} {bk.vehicleModel}</p>
                       <p className="text-slate-600 mt-1">{bk.problemDescription}</p>
                     </div>
-                    <p className="font-bold text-[#14213D]">
-                      <Clock className="w-3.5 h-3.5 inline mr-1 text-[#C92A2A]" />
-                      {String(bk.scheduledDate || bk.preferredDate).slice(0, 10)} ({bk.scheduledTimeSlot || bk.preferredTimeSlot})
-                    </p>
+                    <div className="text-right">
+                      <p className="font-bold text-[#14213D]">
+                        <Clock className="w-3.5 h-3.5 inline mr-1 text-[#C92A2A]" />
+                        {formatShortDate(bk.scheduledDate || bk.preferredDate)} ({bk.scheduledTimeSlot || bk.preferredTimeSlot})
+                      </p>
+                      <span className="text-[11px] text-slate-400">
+                        {bk.status === 'reschedule_requested' ? 'Active prior schedule' : 'Confirmed bay slot'}
+                      </span>
+                    </div>
                   </div>
-                  <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-100">
+
+                  <RescheduleStatusBanner booking={bk} viewerRole="mechanic" />
+
+                  <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
                     {bk.status === 'pending' && (
                       <>
-                        <button type="button" onClick={() => handleBookingAction(bk.id, { status: 'accepted' })} className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-bold">Accept</button>
-                        <button type="button" onClick={() => setRescheduleTarget({ bookingId: bk.id, date: String(bk.preferredDate).slice(0, 10), slot: '03:00 PM', note: '' })} className="px-3 py-1.5 rounded-lg bg-amber-500 text-white font-bold">Reschedule</button>
-                        <button type="button" onClick={() => handleBookingAction(bk.id, { status: 'rejected', reason: 'Schedule conflict' })} className="px-3 py-1.5 rounded-lg bg-rose-600 text-white font-bold">Reject</button>
+                        <button type="button" disabled={bookingSubmitting} onClick={() => handleBookingAction(bk.id, { status: 'accepted' })} className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-bold">Accept</button>
+                        <button type="button" onClick={() => openMechanicRescheduleForm(bk)} className="px-3 py-1.5 rounded-lg bg-amber-500 text-white font-bold">Reschedule</button>
+                        <button type="button" disabled={bookingSubmitting} onClick={() => handleBookingAction(bk.id, { status: 'rejected', reason: 'Schedule conflict' })} className="px-3 py-1.5 rounded-lg bg-rose-600 text-white font-bold">Reject</button>
                       </>
                     )}
+                    {bk.status === 'reschedule_requested' && bk.providerType === 'mechanic' && bk.rescheduleInfo?.initiatorRole === 'customer' && (
+                      <>
+                        <button
+                          type="button"
+                          disabled={bookingSubmitting}
+                          onClick={() => handleBookingAction(bk.id, { status: 'confirmed', note: 'Mechanic approved requested reschedule.' })}
+                          className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-bold"
+                        >
+                          Accept Reschedule
+                        </button>
+                        <button
+                          type="button"
+                          disabled={bookingSubmitting}
+                          onClick={() => handleBookingAction(bk.id, { status: 'rejected', keepOriginalSchedule: true, note: 'Requested slot unavailable; original slot kept.' })}
+                          className="px-3 py-1.5 rounded-lg bg-rose-600 text-white font-bold"
+                        >
+                          Reject Reschedule
+                        </button>
+                      </>
+                    )}
+                    {bk.status === 'reschedule_requested' && bk.providerType === 'garage' && (
+                      <span className="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 font-semibold text-[11px]">
+                        Awaiting Garage &amp; Customer Confirmation
+                      </span>
+                    )}
                     {bk.status === 'accepted' && (
-                      <button type="button" onClick={() => handleBookingAction(bk.id, { status: 'confirmed' })} className="px-3 py-1.5 rounded-lg bg-[#14213D] text-white font-bold">Confirm Appointment</button>
+                      <>
+                        <button type="button" disabled={bookingSubmitting} onClick={() => handleBookingAction(bk.id, { status: 'confirmed' })} className="px-3 py-1.5 rounded-lg bg-[#14213D] text-white font-bold">Confirm Appointment</button>
+                        <button type="button" onClick={() => openMechanicRescheduleForm(bk)} className="px-3 py-1.5 rounded-lg bg-amber-500 text-white font-bold">Reschedule</button>
+                      </>
                     )}
                     {bk.status === 'confirmed' && (
-                      <button type="button" onClick={() => handleBookingAction(bk.id, { status: 'in_progress' })} className="px-3 py-1.5 rounded-lg bg-sky-600 text-white font-bold">Start Repair</button>
+                      <>
+                        <button type="button" disabled={bookingSubmitting} onClick={() => handleBookingAction(bk.id, { status: 'in_progress' })} className="px-3 py-1.5 rounded-lg bg-sky-600 text-white font-bold">Start Repair</button>
+                        <button type="button" onClick={() => openMechanicRescheduleForm(bk)} className="px-3 py-1.5 rounded-lg bg-amber-500 text-white font-bold">Reschedule</button>
+                      </>
                     )}
                     {bk.status === 'in_progress' && (
-                      <button type="button" onClick={() => handleBookingAction(bk.id, { status: 'completed' })} className="px-3 py-1.5 rounded-lg bg-emerald-700 text-white font-bold">Mark Completed</button>
+                      <button type="button" disabled={bookingSubmitting} onClick={() => handleBookingAction(bk.id, { status: 'completed' })} className="px-3 py-1.5 rounded-lg bg-emerald-700 text-white font-bold">Mark Completed</button>
+                    )}
+                    {['accepted', 'confirmed', 'in_progress', 'completed'].includes(bk.status) && (
+                      jobCardsByBooking[bk.id] ? (
+                        <Link
+                          to={`/repair-jobs/${jobCardsByBooking[bk.id].id}`}
+                          className="px-3 py-1.5 rounded-lg bg-[#14213D] hover:bg-[#252D3A] text-[#C5A46D] font-bold inline-flex items-center gap-1"
+                        >
+                          <Wrench className="w-3.5 h-3.5" />
+                          <span>Open Job Card ({jobCardsByBooking[bk.id].jobCardNumber})</span>
+                        </Link>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={bookingSubmitting}
+                          onClick={() => handleCreateJobCardDirect(bk)}
+                          className="px-3 py-1.5 rounded-lg bg-[#C92A2A] hover:bg-[#A91F1F] text-white font-bold inline-flex items-center gap-1"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>Create Job Card</span>
+                        </button>
+                      )
                     )}
                   </div>
+
+                  <BookingHistoryAccordion booking={bk} />
                 </div>
               ))
             )}

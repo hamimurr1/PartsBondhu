@@ -7,36 +7,44 @@ import {
 } from 'lucide-react';
 import Breadcrumbs from '../../components/common/Breadcrumbs';
 import ProductCard from '../../components/products/ProductCard';
+import CategoryMechanicalVisualizer from '../../components/products/CategoryMechanicalVisualizer';
 import { MACHINE_TYPES, BRANDS_BY_MACHINE, SUBSYSTEMS } from '../../data/mockData';
 import { useMarketplace } from '../../context/MarketplaceContext';
 
 export default function HierarchicalCatalogPage() {
   const { products, language } = useMarketplace();
 
-  // Steps in hierarchy:
-  // Step 1: Select Machine Type
-  // Step 2: Select Brand
-  // Step 3: Select Model
-  // Step 4: Select Subsystem
-  // Step 5: Filtered Parts Results
-  const [selectedMachine, setSelectedMachine] = useState('motorcycles');
-  const [selectedBrand, setSelectedBrand] = useState('yamaha');
-  const [selectedModel, setSelectedModel] = useState('FZ-S V2/V3');
-  const [selectedSubsystem, setSelectedSubsystem] = useState('braking');
+  const [selectedMachine, setSelectedMachine] = useState('cars');
+  const [selectedBrand, setSelectedBrand] = useState('toyota');
+  const [selectedModel, setSelectedModel] = useState('Axio');
+  const [selectedSubsystem, setSelectedSubsystem] = useState('filters_lubricants');
 
-  // Dynamic lists based on selections
-  const currentMachineObj = MACHINE_TYPES.find(m => m.id === selectedMachine);
+  const currentMachineObj = MACHINE_TYPES.find((m) => m.id === selectedMachine);
   const brandsList = BRANDS_BY_MACHINE[selectedMachine] || [];
-  const currentBrandObj = brandsList.find(b => b.id === selectedBrand);
+  const currentBrandObj = brandsList.find((b) => b.id === selectedBrand || b.name.toLowerCase() === selectedBrand.toLowerCase());
   const modelsList = currentBrandObj?.popularModels || [];
 
-  // Filter products matching all selected levels
-  const matchedProducts = products.filter(p => {
-    let match = true;
-    if (selectedMachine && p.machineType !== selectedMachine) match = false;
-    if (selectedBrand && p.brand !== selectedBrand) match = false;
-    if (selectedSubsystem && p.subsystem !== selectedSubsystem) match = false;
-    return match;
+  // Filter products matching machine, brand (case-insensitive), subsystem AND selected model (or compatibility entries)
+  const matchedProducts = products.filter((p) => {
+    if (selectedMachine && p.machineType !== selectedMachine) return false;
+    if (selectedBrand) {
+      const bLower = selectedBrand.toLowerCase();
+      const brandMatch =
+        (p.brand || '').toLowerCase() === bLower ||
+        (p.brandName || '').toLowerCase() === bLower ||
+        bLower.startsWith((p.brand || '').toLowerCase() + '_') ||
+        (currentBrandObj?.name && (p.brandName || p.brand || '').toLowerCase() === currentBrandObj.name.toLowerCase());
+      if (!brandMatch) return false;
+    }
+    if (selectedSubsystem && p.subsystem !== selectedSubsystem) return false;
+    if (selectedModel) {
+      const mLower = selectedModel.toLowerCase();
+      const modelHit =
+        (p.model || '').toLowerCase().includes(mLower) ||
+        (Array.isArray(p.compatibility) && p.compatibility.some((c) => (c.model || c.model_name || '').toLowerCase().includes(mLower)));
+      if (!modelHit) return false;
+    }
+    return true;
   });
 
   const getMachineIcon = (id) => {
@@ -135,8 +143,8 @@ export default function HierarchicalCatalogPage() {
               >
                 <div className="mb-2">{getMachineIcon(m.id)}</div>
                 <div>
-                  <h3 className="font-bold text-xs truncate">{m.name}</h3>
-                  <span className={`text-[10px] block mt-0.5 ${isSelected ? 'text-slate-400' : 'text-slate-500'}`}>
+                  <h3 className={`font-bold text-xs truncate ${isSelected ? 'text-white' : 'text-navy-900'}`}>{m.name}</h3>
+                  <span className={`text-[10px] block mt-0.5 ${isSelected ? 'text-slate-300' : 'text-slate-500'}`}>
                     {(m.productCount / 1000).toFixed(1)}k parts
                   </span>
                 </div>
@@ -212,34 +220,39 @@ export default function HierarchicalCatalogPage() {
         </div>
       </div>
 
-      {/* Step 4: Subsystem Selection */}
-      <div className="space-y-3">
+      {/* Step 4: Subsystem Selection + Interactive Mechanical Visualizer */}
+      <div className="space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="font-heading font-bold text-lg text-navy-900 flex items-center gap-2">
             <span className="w-6 h-6 rounded-full bg-emerald-600 text-white text-xs flex items-center justify-center font-bold">4</span>
-            <span>Select Mechanical Subsystem</span>
+            <span>Select Spare Part Category ({SUBSYSTEMS.length} Systems)</span>
           </h2>
           <span className="text-xs text-slate-500 font-medium">{SUBSYSTEMS.length} Systems</span>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-          {SUBSYSTEMS.map((sub) => {
-            const isSelected = selectedSubsystem === sub.id;
-            return (
-              <button
-                key={sub.id}
-                onClick={() => setSelectedSubsystem(sub.id)}
-                className={`p-3 rounded-xl border text-left transition-all ${
-                  isSelected
-                    ? 'bg-emerald-50 text-emerald-900 border-emerald-500 ring-2 ring-emerald-500/20 font-bold'
-                    : 'bg-white text-slate-700 border-slate-200 hover:border-emerald-300 font-medium'
-                }`}
-              >
-                <div className="text-xs">{sub.name}</div>
-                <span className="text-[10px] text-slate-400 block mt-1">({sub.count} components)</span>
-              </button>
-            );
-          })}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+          <div className="lg:col-span-8 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+            {SUBSYSTEMS.map((sub) => {
+              const isSelected = selectedSubsystem === sub.id;
+              return (
+                <button
+                  key={sub.id}
+                  onClick={() => setSelectedSubsystem(sub.id)}
+                  className={`p-3 rounded-xl border text-left transition-all ${
+                    isSelected
+                      ? 'bg-emerald-50 text-emerald-900 border-emerald-500 ring-2 ring-emerald-500/20 font-bold'
+                      : 'bg-white text-slate-700 border-slate-200 hover:border-emerald-300 font-medium'
+                  }`}
+                >
+                  <div className="text-xs">{language === 'bn' && sub.nameBn ? sub.nameBn : sub.name}</div>
+                  <span className="text-[10px] text-slate-400 block mt-1">({sub.count} parts)</span>
+                </button>
+              );
+            })}
+          </div>
+          <div className="lg:col-span-4">
+            <CategoryMechanicalVisualizer categoryId={selectedSubsystem} />
+          </div>
         </div>
       </div>
 

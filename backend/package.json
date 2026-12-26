@@ -9,6 +9,8 @@
     "start": "node server.js",
     "migrate": "node database/migrate.js",
     "seed": "node database/seeds/seed.js",
+    "seed:bd": "node database/seeds/bdDemoSeed.js",
+    "seed:bd:clean": "node database/seeds/bdDemoSeed.js --clean",
     "bootstrap:super-admin": "node src/utils/bootstrapSuperAdmin.js",
     "test": "node --test --test-concurrency=1 tests/*.test.js"
   },

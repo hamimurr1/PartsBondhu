@@ -161,6 +161,11 @@ export default function ProviderModerationPanel({ mode = 'admin' }) {
                     <p className="text-slate-500 mt-0.5">
                       Owner: {g.ownerName} ({g.ownerEmail}) • {g.area}, {g.city} • {g.servicesCount} services, {g.teamCount} mechanics
                     </p>
+                    {g.verificationNotes && (
+                      <p className="text-[11px] text-slate-600 mt-1">
+                        <strong>Note:</strong> {g.verificationNotes}
+                      </p>
+                    )}
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     <button type="button" onClick={() => handleGarageStatus(g.id, 'approved', g.name)} className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-bold flex items-center gap-1"><Check className="w-3 h-3" /> Approve</button>
@@ -221,6 +226,11 @@ export default function ProviderModerationPanel({ mode = 'admin' }) {
                     <p className="text-slate-500 mt-0.5">
                       {m.email} • {m.phone} • {m.area}, {m.city} • {m.experienceYears} yrs exp • {m.skillsCount} skills
                     </p>
+                    {m.verificationNotes && (
+                      <p className="text-[11px] text-slate-600 mt-1">
+                        <strong>Note:</strong> {m.verificationNotes}
+                      </p>
+                    )}
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     <button type="button" onClick={() => handleMechanicStatus(m.id, 'approved', m.fullName)} className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-bold flex items-center gap-1"><Check className="w-3 h-3" /> Approve</button>

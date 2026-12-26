@@ -742,6 +742,43 @@ export default function MerchantDashboard() {
             </div>
           )}
 
+          {analyticsData?.topProducts?.length > 0 && (
+            <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-card space-y-4">
+              <h2 className="font-heading font-black text-xl text-navy-950">Demand Velocity &amp; Restock Coverage</h2>
+              <p className="text-xs text-slate-500">
+                Computed directly from MySQL order items and live stock counts to highlight high-turnover spare parts.
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                {analyticsData.topProducts.slice(0, 3).map((tp) => {
+                  const ratio = tp.unitsSold > 0 ? Math.max(1, Math.round((tp.stockCount / tp.unitsSold) * 30)) : null;
+                  return (
+                    <div key={`fc-${tp.id}`} className="p-4 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-1">
+                      <span className="font-bold text-navy-950 block truncate">{tp.name}</span>
+                      <span className="font-mono text-[11px] text-slate-500">Sold: {tp.unitsSold} pcs • On Hand: {tp.stockCount} pcs</span>
+                      <span className={`inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${tp.stockCount <= 5 ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'}`}>
+                        {tp.stockCount <= 0 ? 'Reorder Immediately' : ratio ? `Est. ~${ratio}d coverage at recent demand` : 'Healthy Stock'}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-card space-y-3">
+            <h2 className="font-heading font-black text-lg text-navy-950">Supplier &amp; Logistics Integration Architecture</h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div className="p-3.5 rounded-2xl bg-emerald-50/70 border border-emerald-200">
+                <span className="font-bold text-emerald-900 block">Live on MySQL Backend</span>
+                <span className="text-emerald-800">Multi-vendor inventory ledger, low-stock alerts, workshop job-card parts ordering, and regional courier assignment.</span>
+              </div>
+              <div className="p-3.5 rounded-2xl bg-amber-50/70 border border-amber-200">
+                <span className="font-bold text-amber-900 block">Awaiting External Credentials</span>
+                <span className="text-amber-800">Automated international distributor EDI/API sync &amp; live third-party courier webhook tracking run via extensible adapter hooks once provider keys are supplied.</span>
+              </div>
+            </div>
+          </div>
+
           <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-card space-y-4">
             <h2 className="font-heading font-black text-xl text-navy-950">Low Stock Alerts & Inventory Movements</h2>
             <p className="text-xs text-slate-500">

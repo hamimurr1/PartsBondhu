@@ -8,6 +8,14 @@ import {
 import ProductCard from '../../components/products/ProductCard';
 import ProfileManager from '../../components/profile/ProfileManager';
 import RoleRepairWorkspace from '../../components/repairs/RoleRepairWorkspace';
+import {
+  RescheduleStatusBanner,
+  RescheduleRequestForm,
+  BookingHistoryAccordion,
+  BOOKING_TIME_SLOTS,
+  formatShortDate,
+  getDhakaTodayDate,
+} from '../../components/bookings/BookingRescheduleWidgets';
 import { useAuth } from '../../context/AuthContext';
 import { useMarketplace } from '../../context/MarketplaceContext';
 import { marketplaceApi } from '../../services/marketplaceApi';
@@ -53,6 +61,13 @@ export default function CustomerDashboard() {
     isDefault: true,
   });
   const [reviewForm, setReviewForm] = useState({ bookingId: '', rating: 5, comment: '' });
+  const [rescheduleForm, setRescheduleForm] = useState({
+    bookingId: '',
+    proposedDate: '',
+    proposedTimeSlot: '03:00 PM',
+    note: '',
+  });
+  const [bookingSubmitting, setBookingSubmitting] = useState(false);
 
   const loadCustomerServiceData = () => {
     if (authSource !== 'api') return;
@@ -118,13 +133,35 @@ export default function CustomerDashboard() {
   };
 
   const handleServiceBookingUpdate = async (bookingId, payload) => {
+    setBookingSubmitting(true);
     try {
       await marketplaceApi.transitionServiceBooking(bookingId, payload);
-      showToast('Service booking updated.');
+      showToast(
+        payload?.status === 'reschedule_requested'
+          ? 'Reschedule request submitted for garage approval.'
+          : 'Service booking updated.'
+      );
+      setRescheduleForm({ bookingId: '', proposedDate: '', proposedTimeSlot: '03:00 PM', note: '' });
       loadCustomerServiceData();
     } catch (err) {
       showToast(err.message || 'Unable to update booking.', 'error');
+    } finally {
+      setBookingSubmitting(false);
     }
+  };
+
+  const openCustomerRescheduleForm = (bk) => {
+    const today = getDhakaTodayDate();
+    const curDate = formatShortDate(bk.scheduledDate || bk.preferredDate);
+    const defaultDate = curDate && curDate >= today ? curDate : today;
+    const curSlot = bk.scheduledTimeSlot || bk.preferredTimeSlot || '';
+    const altSlot = BOOKING_TIME_SLOTS.find((s) => s.toLowerCase() !== curSlot.toLowerCase()) || '03:00 PM';
+    setRescheduleForm({
+      bookingId: bk.id,
+      proposedDate: defaultDate,
+      proposedTimeSlot: altSlot,
+      note: '',
+    });
   };
 
   const handleSubmitProviderReview = async (e) => {
@@ -278,7 +315,7 @@ export default function CustomerDashboard() {
                 <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-card">
                   <span className="text-[11px] font-bold uppercase text-slate-400">In Transit</span>
                   <div className="font-heading font-black text-2xl sm:text-3xl text-brand-orange mt-1">
-                    {orders.filter(o => o.status === 'Processing').length}
+                    {orders.filter((o) => ['pending', 'confirmed', 'processing', 'shipped'].includes(String(o.status || '').toLowerCase())).length}
                   </div>
                   <span className="text-[10px] text-slate-400 font-semibold block mt-1">Active Deliveries</span>
                 </div>
@@ -315,8 +352,8 @@ export default function CustomerDashboard() {
                       <div>
                         <div className="flex items-center gap-2">
                           <span className="font-bold text-xs text-navy-950">#{ord.id}</span>
-                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                            ord.status === 'Delivered'
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                            String(ord.status || '').toLowerCase() === 'delivered'
                               ? 'bg-emerald-100 text-emerald-800'
                               : 'bg-amber-100 text-amber-800'
                           }`}>
@@ -654,12 +691,50 @@ export default function CustomerDashboard() {
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h2 className="font-heading font-black text-xl text-navy-950">My Garage &amp; Mechanic Bookings</h2>
-                  <p className="text-xs text-slate-500">Track repair progress, accept proposed appointment times, or submit verified feedback.</p>
+                  <p className="text-xs text-slate-500">Track repair progress, request reschedules, respond to proposed times, or submit verified feedback.</p>
                 </div>
                 <Link to="/book-service" className="px-4 py-2 rounded-xl bg-brand-orange text-white text-xs font-bold">
                   + Book Service
                 </Link>
               </div>
+
+              {serviceBookings.length > 0 && (
+                <div className="flex flex-wrap gap-2 text-[11px] font-bold">
+                  <span className="px-3 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
+                    Pending Reschedules: {serviceBookings.filter((b) => b.status === 'reschedule_requested').length}
+                  </span>
+                  <span className="px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
+                    Accepted Reschedules: {serviceBookings.filter((b) => b.rescheduleInfo?.state === 'accepted').length}
+                  </span>
+                  <span className="px-3 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-200">
+                    Rejected Reschedules: {serviceBookings.filter((b) => b.rescheduleInfo?.state === 'rejected').length}
+                  </span>
+                </div>
+              )}
+
+              {rescheduleForm.bookingId && (() => {
+                const targetBooking = serviceBookings.find((b) => b.id === rescheduleForm.bookingId);
+                if (!targetBooking) return null;
+                return (
+                  <RescheduleRequestForm
+                    title="Reschedule Booking"
+                    booking={targetBooking}
+                    formState={rescheduleForm}
+                    onChange={setRescheduleForm}
+                    submitting={bookingSubmitting}
+                    submitLabel="Request Reschedule"
+                    onCancel={() => setRescheduleForm({ bookingId: '', proposedDate: '', proposedTimeSlot: '03:00 PM', note: '' })}
+                    onSubmit={() =>
+                      handleServiceBookingUpdate(rescheduleForm.bookingId, {
+                        status: 'reschedule_requested',
+                        proposedDate: rescheduleForm.proposedDate,
+                        proposedTimeSlot: rescheduleForm.proposedTimeSlot,
+                        note: rescheduleForm.note,
+                      })
+                    }
+                  />
+                );
+              })()}
 
               {reviewForm.bookingId && (
                 <form onSubmit={handleSubmitProviderReview} className="p-4 rounded-2xl bg-amber-50 border border-amber-200 space-y-3 text-xs">
@@ -683,7 +758,7 @@ export default function CustomerDashboard() {
               ) : (
                 <div className="space-y-3">
                   {serviceBookings.map((bk) => (
-                    <div key={bk.id} className="p-4 rounded-2xl border border-slate-200 space-y-2 text-xs">
+                    <div key={bk.id} className="p-4 rounded-2xl border border-slate-200 space-y-3 text-xs">
                       <div className="flex flex-wrap justify-between gap-2">
                         <div>
                           <span className="font-mono font-bold text-navy-950">#{bk.bookingCode}</span>
@@ -700,28 +775,58 @@ export default function CustomerDashboard() {
                         </div>
                         <div className="text-right">
                           <p className="font-bold text-navy-950">
-                            {String(bk.scheduledDate || bk.preferredDate).slice(0, 10)} ({bk.scheduledTimeSlot || bk.preferredTimeSlot})
+                            {formatShortDate(bk.scheduledDate || bk.preferredDate)} ({bk.scheduledTimeSlot || bk.preferredTimeSlot})
                           </p>
-                          {bk.status === 'reschedule_requested' && bk.proposedDate && (
-                            <p className="text-amber-700 font-bold mt-0.5">
-                              Proposed: {String(bk.proposedDate).slice(0, 10)} ({bk.proposedTimeSlot})
-                            </p>
-                          )}
+                          <p className="text-[11px] text-slate-400">
+                            Requested initially: {formatShortDate(bk.preferredDate)} ({bk.preferredTimeSlot})
+                          </p>
                         </div>
                       </div>
-                      <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-100">
-                        {bk.status === 'reschedule_requested' && (
-                          <button type="button" onClick={() => handleServiceBookingUpdate(bk.id, { status: 'confirmed' })} className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-bold">
-                            Accept Proposed Time
-                          </button>
+
+                      <RescheduleStatusBanner booking={bk} viewerRole="customer" />
+
+                      <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
+                        {bk.status === 'reschedule_requested' && bk.rescheduleInfo?.initiatorRole !== 'customer' && (
+                          <>
+                            <button
+                              type="button"
+                              disabled={bookingSubmitting}
+                              onClick={() => handleServiceBookingUpdate(bk.id, { status: 'confirmed' })}
+                              className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-bold"
+                            >
+                              Accept Proposed Time
+                            </button>
+                            <button
+                              type="button"
+                              disabled={bookingSubmitting}
+                              onClick={() => handleServiceBookingUpdate(bk.id, { status: 'rejected', keepOriginalSchedule: true, reason: 'Proposed slot declined by customer' })}
+                              className="px-3 py-1.5 rounded-lg bg-amber-100 text-amber-900 border border-amber-300 font-bold"
+                            >
+                              Decline Proposal
+                            </button>
+                          </>
+                        )}
+                        {bk.status === 'reschedule_requested' && bk.rescheduleInfo?.initiatorRole === 'customer' && (
+                          <span className="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 font-semibold text-[11px]">
+                            Awaiting Garage Review
+                          </span>
                         )}
                         {bk.status === 'accepted' && (
-                          <button type="button" onClick={() => handleServiceBookingUpdate(bk.id, { status: 'confirmed' })} className="px-3 py-1.5 rounded-lg bg-navy-900 text-white font-bold">
+                          <button type="button" disabled={bookingSubmitting} onClick={() => handleServiceBookingUpdate(bk.id, { status: 'confirmed' })} className="px-3 py-1.5 rounded-lg bg-navy-900 text-white font-bold">
                             Confirm Appointment
                           </button>
                         )}
+                        {['pending', 'accepted', 'confirmed'].includes(bk.status) && (
+                          <button
+                            type="button"
+                            onClick={() => openCustomerRescheduleForm(bk)}
+                            className="px-3 py-1.5 rounded-lg bg-amber-500 text-white font-bold hover:bg-amber-600"
+                          >
+                            Reschedule Booking
+                          </button>
+                        )}
                         {['pending', 'accepted', 'reschedule_requested', 'confirmed'].includes(bk.status) && (
-                          <button type="button" onClick={() => handleServiceBookingUpdate(bk.id, { status: 'cancelled', reason: 'Cancelled by customer' })} className="px-3 py-1.5 rounded-lg bg-rose-50 text-rose-600 border border-rose-200 font-bold">
+                          <button type="button" disabled={bookingSubmitting} onClick={() => handleServiceBookingUpdate(bk.id, { status: 'cancelled', reason: 'Cancelled by customer' })} className="px-3 py-1.5 rounded-lg bg-rose-50 text-rose-600 border border-rose-200 font-bold">
                             Cancel Booking
                           </button>
                         )}
@@ -731,6 +836,8 @@ export default function CustomerDashboard() {
                           </button>
                         )}
                       </div>
+
+                      <BookingHistoryAccordion booking={bk} />
                     </div>
                   ))}
                 </div>

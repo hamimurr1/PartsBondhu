@@ -30,7 +30,8 @@ export default function MarketplacePage() {
   const [selectedSubsystem, setSelectedSubsystem] = useState('');
   const [selectedLocation, setSelectedLocation] = useState(initialLocation);
   const [onlyVerified, setOnlyVerified] = useState(false);
-  const [maxPrice, setMaxPrice] = useState(50000);
+  const [onlyInStock, setOnlyInStock] = useState(false);
+  const [maxPrice, setMaxPrice] = useState(100000);
   const [sortBy, setSortBy] = useState('popular'); // 'popular' | 'price-asc' | 'price-desc' | 'rating'
   const [viewMode, setViewMode] = useState('grid'); // 'grid' | 'list'
   const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
@@ -74,8 +75,14 @@ export default function MarketplacePage() {
       // Machine category
       if (selectedCategory && p.machineType !== selectedCategory) return false;
 
-      // Brand
-      if (selectedBrand && p.brand !== selectedBrand) return false;
+      // Brand (case-insensitive against slug or display name)
+      if (selectedBrand) {
+        const bSel = selectedBrand.toLowerCase();
+        const bMatch =
+          (p.brand || '').toLowerCase() === bSel ||
+          (p.brandName || '').toLowerCase() === bSel;
+        if (!bMatch) return false;
+      }
 
       // Condition: New vs Used
       if (selectedCondition && p.condition !== selectedCondition) return false;
@@ -92,6 +99,9 @@ export default function MarketplacePage() {
       // Verified merchant filter
       if (onlyVerified && !p.seller?.verified) return false;
 
+      // In-Stock only filter
+      if (onlyInStock && (!p.inStock || Number(p.stockCount ?? 0) <= 0)) return false;
+
       // Price threshold
       if (p.price > maxPrice) return false;
 
@@ -102,7 +112,7 @@ export default function MarketplacePage() {
       if (sortBy === 'rating') return b.rating - a.rating;
       return (b.isPopular ? 1 : 0) - (a.isPopular ? 1 : 0);
     });
-  }, [products, searchTerm, selectedCategory, selectedBrand, selectedCondition, selectedSubsystem, selectedLocation, onlyVerified, maxPrice, sortBy]);
+  }, [products, searchTerm, selectedCategory, selectedBrand, selectedCondition, selectedSubsystem, selectedLocation, onlyVerified, onlyInStock, maxPrice, sortBy]);
 
   // Paginated items
   const totalPages = Math.ceil(filteredProducts.length / itemsPerPage);
@@ -119,13 +129,14 @@ export default function MarketplacePage() {
     setSelectedSubsystem('');
     setSelectedLocation('');
     setOnlyVerified(false);
-    setMaxPrice(50000);
+    setOnlyInStock(false);
+    setMaxPrice(100000);
     setSearchParams({});
     setCurrentPage(1);
   };
 
   const activeFiltersCount = [
-    searchTerm, selectedCategory, selectedBrand, selectedCondition, selectedSubsystem, selectedLocation, onlyVerified
+    searchTerm, selectedCategory, selectedBrand, selectedCondition, selectedSubsystem, selectedLocation, onlyVerified, onlyInStock
   ].filter(Boolean).length;
 
   const quickSearchTags = [
@@ -361,7 +372,7 @@ export default function MarketplacePage() {
             <input
               type="range"
               min="500"
-              max="50000"
+              max="100000"
               step="500"
               value={maxPrice}
               onChange={(e) => setMaxPrice(Number(e.target.value))}
@@ -369,7 +380,7 @@ export default function MarketplacePage() {
             />
             <div className="flex justify-between text-[10px] font-mono text-[#5A667A]">
               <span>৳500</span>
-              <span>৳50,000+</span>
+              <span>৳1,00,000+</span>
             </div>
           </div>
 
@@ -384,16 +395,17 @@ export default function MarketplacePage() {
               className="w-full py-2 px-3 rounded-xl border border-[#AEBBCB]/40 text-xs text-[#182235] bg-[#F3F5F8] focus:bg-white focus:outline-none focus:border-[#C92A2A] transition-colors cursor-pointer"
             >
               <option value="">All Bangladesh Hubs</option>
-              <option value="Dhaka">Dhaka (Dholairkhal & Bangshal)</option>
-              <option value="Chattogram">Chattogram Hub</option>
+              <option value="Dhaka">Dhaka (Bangshal, Dholai Khal, Mirpur)</option>
+              <option value="Narayanganj">Narayanganj</option>
+              <option value="Narsingdi">Narsingdi</option>
               <option value="Gazipur">Gazipur</option>
-              <option value="Narsingdi">Narsingdi Agro Hub</option>
-              <option value="Bogura">Bogura</option>
+              <option value="Chattogram">Chattogram Hub</option>
+              <option value="Cumilla">Cumilla</option>
             </select>
           </div>
 
-          {/* Filter 7: Verified Merchants Toggle */}
-          <div className="pt-4 border-t border-[#AEBBCB]/30">
+          {/* Filter 7: Verified Merchants & In-Stock Toggles */}
+          <div className="pt-4 border-t border-[#AEBBCB]/30 space-y-2.5">
             <label className="flex items-center gap-2.5 text-xs text-[#182235] cursor-pointer">
               <input
                 type="checkbox"
@@ -402,6 +414,15 @@ export default function MarketplacePage() {
                 className="w-4 h-4 rounded text-[#C92A2A] accent-[#C92A2A] focus:ring-0 cursor-pointer"
               />
               <span className="font-medium">Verified Merchants Only</span>
+            </label>
+            <label className="flex items-center gap-2.5 text-xs text-[#182235] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={onlyInStock}
+                onChange={(e) => setOnlyInStock(e.target.checked)}
+                className="w-4 h-4 rounded text-[#C92A2A] accent-[#C92A2A] focus:ring-0 cursor-pointer"
+              />
+              <span className="font-medium">In Stock Only</span>
             </label>
           </div>
 

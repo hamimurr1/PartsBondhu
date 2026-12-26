@@ -9,12 +9,26 @@ import { uploadPath } from '../middleware/upload.middleware.js';
 import { logAuditAction } from './audit.service.js';
 import { createNotification } from './notification.service.js';
 
+function isDemoGarageRow(row) {
+  const id = String(row.id || '');
+  const email = String(row.contact_email || '');
+  const name = String(row.name || '');
+  const desc = String(row.description || '');
+  return (
+    id.startsWith('demo-bd-') ||
+    email.includes('.demo@') ||
+    /\[DEMO\]|DEMO\/SAMPLE/i.test(name) ||
+    /DEMO\/SAMPLE/i.test(desc)
+  );
+}
+
 function mapPublicGarage(row, userGeo = null) {
   const lat = row.latitude !== null && row.latitude !== undefined ? Number(row.latitude) : null;
   const lng = row.longitude !== null && row.longitude !== undefined ? Number(row.longitude) : null;
   const distanceKm = userGeo && lat !== null && lng !== null ? haversineKm(userGeo.lat, userGeo.lng, lat, lng) : null;
   const reviewsCount = Number(row.reviews_count || 0);
   const isVerified = row.verification_status === 'approved';
+  const isDemo = isDemoGarageRow(row);
 
   return {
     id: row.id,
@@ -38,6 +52,7 @@ function mapPublicGarage(row, userGeo = null) {
     supportedBrands: parseJsonArray(row.supported_brands_json),
     verificationStatus: row.verification_status,
     isVerified,
+    isDemo,
     isActive: Boolean(row.is_active),
     rating: reviewsCount > 0 ? Number(row.rating) : 0,
     reviewsCount,
@@ -164,17 +179,34 @@ export async function discoverGarages({
     }
   }
 
-  const mapped = rows.map((r) => ({
-    ...mapPublicGarage(r, userGeo),
-    services: servicesMap.get(r.id) || [],
-  }));
+  const mapped = rows.map((r) => {
+    const services = servicesMap.get(r.id) || [];
+    const numericPrices = services
+      .map((s) => Number(s.price))
+      .filter((p) => Number.isFinite(p) && p > 0);
+    const priceRange = numericPrices.length > 0
+      ? {
+          min: Math.min(...numericPrices),
+          max: Math.max(...numericPrices),
+          hasQuotation: services.some((s) => s.pricingType === 'quotation'),
+        }
+      : services.some((s) => s.pricingType === 'quotation')
+        ? { min: null, max: null, hasQuotation: true }
+        : null;
+
+    return {
+      ...mapPublicGarage(r, userGeo),
+      services,
+      priceRange,
+    };
+  });
 
   if (sort === 'distance' && hasGeo) {
     mapped.sort((a, b) => (a.distanceKm ?? 99999) - (b.distanceKm ?? 99999));
   } else if (sort === 'newest') {
     mapped.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
   } else {
-    mapped.sort((a, b) => b.reviewsCount - a.reviewsCount || b.rating - a.rating);
+    mapped.sort((a, b) => b.reviewsCount - a.reviewsCount || (b.rating ?? 0) - (a.rating ?? 0));
   }
 
   return mapped;

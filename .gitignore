@@ -31,3 +31,15 @@ pnpm-debug.log*
 .idea/
 .DS_Store
 Thumbs.db
+
+# Separate workspaces (must stay excluded from this repository)
+PartsBondhu-Defence-Video/
+
+# Runtime uploads, private verification documents & database backups
+uploads/
+private_uploads/
+backend/uploads/*
+!backend/uploads/.gitkeep
+backend/private_uploads/
+backend/backups/*
+!backend/backups/.gitkeep

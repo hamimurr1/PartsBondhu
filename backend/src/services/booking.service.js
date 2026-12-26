@@ -19,6 +19,148 @@ const ALLOWED_TRANSITIONS = {
   cancelled: new Set([]),
 };
 
+function getDhakaTodayIso() {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dhaka' }).format(new Date());
+}
+
+function toIsoDateOnly(val) {
+  if (!val) return '';
+  if (val instanceof Date) {
+    if (Number.isNaN(val.getTime())) return '';
+    return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dhaka' }).format(val);
+  }
+  const s = String(val).trim();
+  const match = s.match(/^(\d{4}-\d{2}-\d{2})/);
+  return match ? match[1] : '';
+}
+
+function isValidCalendarDate(dateStr) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return false;
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return (
+    dt.getUTCFullYear() === y &&
+    dt.getUTCMonth() === m - 1 &&
+    dt.getUTCDate() === d
+  );
+}
+
+function isValidTimePart(part) {
+  const m = String(part || '').trim().match(/^(\d{1,2}):(\d{2})(?:\s*(AM|PM))?$/i);
+  if (!m) return false;
+  const hh = Number(m[1]);
+  const mm = Number(m[2]);
+  const ampm = m[3];
+  if (!Number.isInteger(hh) || !Number.isInteger(mm) || mm < 0 || mm > 59) return false;
+  if (ampm) return hh >= 1 && hh <= 12;
+  return hh >= 0 && hh <= 23;
+}
+
+function isValidTimeSlot(slot) {
+  const raw = String(slot || '').trim();
+  if (!raw || raw.length > 32) return false;
+  const parts = raw.split('-').map((p) => p.trim());
+  if (parts.length > 2) return false;
+  return parts.every(isValidTimePart);
+}
+
+function validateScheduleSlot({ date, timeSlot, requireFuture = true, currentDate = null, currentSlot = null }) {
+  if (!isValidCalendarDate(date)) {
+    throw new AppError('Please provide a valid calendar date in YYYY-MM-DD format.', 400, 'INVALID_DATE');
+  }
+  if (!isValidTimeSlot(timeSlot)) {
+    throw new AppError('Please select a valid workshop time slot (e.g. 11:00 AM or 14:00-16:00).', 400, 'INVALID_TIME_SLOT');
+  }
+  if (requireFuture && date < getDhakaTodayIso()) {
+    throw new AppError('Appointment date cannot be in the past.', 400, 'PAST_DATE_NOT_ALLOWED');
+  }
+  if (
+    currentDate &&
+    currentSlot &&
+    date === currentDate &&
+    timeSlot.toLowerCase() === String(currentSlot).trim().toLowerCase()
+  ) {
+    throw new AppError('Requested reschedule date and time must differ from the current schedule.', 400, 'SAME_SCHEDULE_SLOT');
+  }
+}
+
+const RESCHEDULE_REJECTED_PREFIX = '[RESCHEDULE_REJECTED]';
+
+function stripRescheduleMarker(note) {
+  const s = String(note || '').trim();
+  return s.startsWith(RESCHEDULE_REJECTED_PREFIX)
+    ? s.slice(RESCHEDULE_REJECTED_PREFIX.length).trim()
+    : s;
+}
+
+function buildRescheduleMetadata(booking, historyRows) {
+  const pairs = [];
+  for (let i = 0; i < historyRows.length; i += 1) {
+    const ev = historyRows[i];
+    if (ev.toStatus !== 'reschedule_requested') continue;
+    let resolution = null;
+    for (let j = i + 1; j < historyRows.length; j += 1) {
+      if (historyRows[j].fromStatus === 'reschedule_requested') {
+        resolution = historyRows[j];
+        break;
+      }
+    }
+    let state = 'pending';
+    if (resolution) {
+      const rawNote = String(resolution.note || '');
+      if (resolution.toStatus === 'rejected' || rawNote.startsWith(RESCHEDULE_REJECTED_PREFIX)) {
+        state = 'rejected';
+      } else if (['confirmed', 'accepted'].includes(resolution.toStatus)) {
+        state = 'accepted';
+      } else if (resolution.toStatus === 'cancelled') {
+        state = 'cancelled';
+      }
+    }
+    pairs.push({
+      id: ev.id,
+      state,
+      initiatorRole: ev.actorRole || 'customer',
+      initiatorName: ev.actorName || null,
+      previousStatus: ev.fromStatus || 'pending',
+      reason: ev.note || '',
+      requestedAt: ev.createdAt,
+      resolvedByRole: resolution?.actorRole || null,
+      resolvedByName: resolution?.actorName || null,
+      decisionNote: resolution ? stripRescheduleMarker(resolution.note) : '',
+      resolvedAt: resolution?.createdAt || null,
+    });
+  }
+
+  let rescheduleInfo = null;
+  if (pairs.length > 0) {
+    const latest = pairs[pairs.length - 1];
+    rescheduleInfo = {
+      ...latest,
+      requestedDate: booking.proposedDate,
+      requestedTimeSlot: booking.proposedTimeSlot,
+      originalDate: booking.preferredDate,
+      originalTimeSlot: booking.preferredTimeSlot,
+      activeScheduledDate: booking.scheduledDate || booking.preferredDate,
+      activeScheduledTimeSlot: booking.scheduledTimeSlot || booking.preferredTimeSlot,
+    };
+  } else if (booking.status === 'reschedule_requested') {
+    rescheduleInfo = {
+      state: 'pending',
+      initiatorRole: 'customer',
+      previousStatus: 'pending',
+      reason: '',
+      requestedDate: booking.proposedDate,
+      requestedTimeSlot: booking.proposedTimeSlot,
+      originalDate: booking.preferredDate,
+      originalTimeSlot: booking.preferredTimeSlot,
+      activeScheduledDate: booking.scheduledDate || booking.preferredDate,
+      activeScheduledTimeSlot: booking.scheduledTimeSlot || booking.preferredTimeSlot,
+    };
+  }
+
+  return { rescheduleInfo, rescheduleRequests: pairs };
+}
+
 function mapBookingRow(r) {
   return {
     id: r.id,
@@ -51,11 +193,11 @@ function mapBookingRow(r) {
     problemDescription: r.problem_description,
     problemPhotos: parseJsonArray(r.problem_photos_json),
     serviceLocation: r.service_location || '',
-    preferredDate: r.preferred_date,
+    preferredDate: toIsoDateOnly(r.preferred_date) || null,
     preferredTimeSlot: r.preferred_time_slot,
-    proposedDate: r.proposed_date,
+    proposedDate: toIsoDateOnly(r.proposed_date) || null,
     proposedTimeSlot: r.proposed_time_slot,
-    scheduledDate: r.scheduled_date,
+    scheduledDate: toIsoDateOnly(r.scheduled_date) || null,
     scheduledTimeSlot: r.scheduled_time_slot,
     status: r.status,
     cancellationReason: r.cancellation_reason || null,
@@ -121,9 +263,11 @@ export async function createServiceBooking(customerUserId, body = {}, photoFiles
   const preferredTimeSlot = String(body.preferredTimeSlot || '').trim();
   const problemDescription = String(body.problemDescription || '').trim();
 
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(preferredDate) || !preferredTimeSlot || problemDescription.length < 8) {
+  validateScheduleSlot({ date: preferredDate, timeSlot: preferredTimeSlot, requireFuture: true });
+
+  if (problemDescription.length < 8) {
     throw new AppError(
-      'Preferred date (YYYY-MM-DD), time slot, and detailed vehicle problem description are required.',
+      'Detailed vehicle problem description (minimum 8 characters) is required.',
       400,
       'VALIDATION_ERROR'
     );
@@ -335,7 +479,44 @@ async function fetchBookingsBase(whereClause, params) {
      ORDER BY sb.created_at DESC`,
     params
   );
-  return rows.map(mapBookingRow);
+  if (rows.length === 0) return [];
+
+  const ids = rows.map((r) => r.id);
+  const placeholders = ids.map(() => '?').join(', ');
+  const [histRows] = await pool.query(
+    `SELECT sbh.*, u.name AS actor_name
+     FROM service_booking_status_history sbh
+     LEFT JOIN users u ON u.id = sbh.actor_user_id
+     WHERE sbh.booking_id IN (${placeholders})
+     ORDER BY sbh.created_at ASC, sbh.id ASC`,
+    ids
+  );
+
+  const histByBooking = new Map();
+  for (const h of histRows) {
+    if (!histByBooking.has(h.booking_id)) histByBooking.set(h.booking_id, []);
+    histByBooking.get(h.booking_id).push({
+      id: h.id,
+      fromStatus: h.from_status,
+      toStatus: h.to_status,
+      actorRole: h.actor_role,
+      actorName: h.actor_name,
+      note: h.note,
+      createdAt: h.created_at,
+    });
+  }
+
+  return rows.map((r) => {
+    const mapped = mapBookingRow(r);
+    const bookingHist = histByBooking.get(r.id) || [];
+    const { rescheduleInfo, rescheduleRequests } = buildRescheduleMetadata(mapped, bookingHist);
+    return {
+      ...mapped,
+      history: bookingHist,
+      rescheduleInfo,
+      rescheduleRequests,
+    };
+  });
 }
 
 export async function listCustomerBookings(userId) {
@@ -444,6 +625,14 @@ export async function transitionServiceBooking(bookingId, actorUser, body = {}, 
       throw new AppError('Unauthorized to modify this service booking.', 403, 'FORBIDDEN');
     }
 
+    if (nextStatus === 'reschedule_requested' && row.status === 'reschedule_requested') {
+      throw new AppError(
+        'A reschedule request is already pending decision on this booking.',
+        409,
+        'DUPLICATE_RESCHEDULE_REQUEST'
+      );
+    }
+
     // Enforce state transitions cleanly (or allow assigned mechanic update while staying in status)
     if (nextStatus && nextStatus !== row.status) {
       const allowedNext = ALLOWED_TRANSITIONS[row.status];
@@ -456,10 +645,24 @@ export async function transitionServiceBooking(bookingId, actorUser, body = {}, 
       }
     }
 
+    let pendingReschedReq = null;
+    if (row.status === 'reschedule_requested') {
+      const [[latestReq]] = await conn.query(
+        `SELECT from_status, actor_user_id, actor_role, note
+         FROM service_booking_status_history
+         WHERE booking_id = ? AND to_status = 'reschedule_requested'
+         ORDER BY id DESC LIMIT 1`,
+        [row.id]
+      );
+      pendingReschedReq = latestReq || null;
+    }
+
+    const rescheduleInitiatorRole = pendingReschedReq?.actor_role || 'customer';
+    const isCustomerReschedule = row.status === 'reschedule_requested' && rescheduleInitiatorRole === 'customer';
+
     // Role-level authorization over actions
     if (isCustomer && !isAdmin) {
-      // Customers may only cancel or confirm an offered reschedule/acceptance (or request reschedule)
-      if (!['cancelled', 'confirmed', 'reschedule_requested'].includes(nextStatus)) {
+      if (nextStatus && !['cancelled', 'confirmed', 'rejected', 'reschedule_requested'].includes(nextStatus)) {
         throw new AppError(
           'Customers can only confirm proposed times, request reschedule, or cancel bookings.',
           403,
@@ -469,10 +672,32 @@ export async function transitionServiceBooking(bookingId, actorUser, body = {}, 
       if (nextStatus === 'confirmed' && !['reschedule_requested', 'accepted'].includes(row.status)) {
         throw new AppError('Only accepted or rescheduled bookings can be confirmed by the customer.', 400, 'INVALID_STATUS_TRANSITION');
       }
+      if (isCustomerReschedule && nextStatus === 'confirmed') {
+        throw new AppError(
+          'Waiting for garage or mechanic approval on your reschedule request.',
+          403,
+          'FORBIDDEN_SELF_APPROVAL'
+        );
+      }
+      if (nextStatus === 'rejected' && !(row.status === 'reschedule_requested' && !isCustomerReschedule && Boolean(body.keepOriginalSchedule))) {
+        throw new AppError(
+          'Customers cannot reject bookings directly; cancel or decline the proposed reschedule instead.',
+          403,
+          'FORBIDDEN_CUSTOMER_ACTION'
+        );
+      }
+    } else if (!isAdmin && row.status === 'reschedule_requested' && !isCustomerReschedule && ['confirmed', 'accepted'].includes(nextStatus)) {
+      throw new AppError(
+        'Cannot self-approve your own schedule proposal; customer confirmation is required.',
+        403,
+        'FORBIDDEN_SELF_APPROVAL'
+      );
     }
 
     if (['accepted', 'rejected', 'in_progress', 'completed'].includes(nextStatus) && !isGarageOwner && !isDirectMechanic && !isAssignedMechanic && !isAdmin) {
-      throw new AppError('Only the assigned provider can perform this booking transition.', 403, 'FORBIDDEN');
+      if (!(isCustomer && nextStatus === 'rejected' && row.status === 'reschedule_requested' && !isCustomerReschedule && Boolean(body.keepOriginalSchedule))) {
+        throw new AppError('Only the assigned provider can perform this booking transition.', 403, 'FORBIDDEN');
+      }
     }
 
     // Handle optional mechanic assignment by garage owner
@@ -502,21 +727,45 @@ export async function transitionServiceBooking(bookingId, actorUser, body = {}, 
     let nextProposedSlot = row.proposed_time_slot;
     let nextScheduledDate = row.scheduled_date || row.preferred_date;
     let nextScheduledSlot = row.scheduled_time_slot || row.preferred_time_slot;
-    const effectiveStatus = nextStatus || row.status;
+    let effectiveStatus = nextStatus || row.status;
+    let rescheduleDecisionTag = null;
 
     if (effectiveStatus === 'reschedule_requested') {
       const pDate = String(body.proposedDate || '').trim();
       const pSlot = String(body.proposedTimeSlot || '').trim();
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(pDate) || !pSlot) {
-        throw new AppError('Proposing a reschedule requires proposedDate (YYYY-MM-DD) and proposedTimeSlot.', 400, 'VALIDATION_ERROR');
-      }
+      validateScheduleSlot({
+        date: pDate,
+        timeSlot: pSlot,
+        requireFuture: true,
+        currentDate: toIsoDateOnly(nextScheduledDate),
+        currentSlot: nextScheduledSlot,
+      });
+      await assertNoSlotConflictTx(conn, {
+        bookingId: row.id,
+        mechanicId: nextAssignedMechanicId || row.mechanic_id,
+        garageId: row.garage_id,
+        date: pDate,
+        timeSlot: pSlot,
+      });
       nextProposedDate = pDate;
       nextProposedSlot = pSlot;
     }
 
-    if (effectiveStatus === 'confirmed' && row.status === 'reschedule_requested' && row.proposed_date && row.proposed_time_slot) {
+    if (
+      row.status === 'reschedule_requested' &&
+      ['confirmed', 'accepted'].includes(effectiveStatus) &&
+      row.proposed_date &&
+      row.proposed_time_slot
+    ) {
       nextScheduledDate = row.proposed_date;
       nextScheduledSlot = row.proposed_time_slot;
+      rescheduleDecisionTag = 'accepted';
+    } else if (row.status === 'reschedule_requested' && nextStatus === 'rejected') {
+      rescheduleDecisionTag = 'rejected';
+      if (body.keepOriginalSchedule) {
+        const prev = pendingReschedReq?.from_status;
+        effectiveStatus = ['pending', 'accepted', 'confirmed'].includes(prev) ? prev : 'confirmed';
+      }
     }
 
     // Check slot conflict when locking in an active/assigned booking or confirming rescheduled slot
@@ -525,7 +774,7 @@ export async function transitionServiceBooking(bookingId, actorUser, body = {}, 
         bookingId: row.id,
         mechanicId: nextAssignedMechanicId || row.mechanic_id,
         garageId: row.garage_id,
-        date: nextScheduledDate,
+        date: toIsoDateOnly(nextScheduledDate),
         timeSlot: nextScheduledSlot,
       });
     }
@@ -556,7 +805,7 @@ export async function transitionServiceBooking(bookingId, actorUser, body = {}, 
         nextProposedSlot,
         nextScheduledDate,
         nextScheduledSlot,
-        effectiveStatus === 'cancelled' || effectiveStatus === 'rejected'
+        (effectiveStatus === 'cancelled' || effectiveStatus === 'rejected') && !body.keepOriginalSchedule
           ? String(body.reason || note || 'Updated via workflow').slice(0, 255)
           : row.cancellation_reason,
         effectiveStatus === 'cancelled' ? actorUser.id : row.cancelled_by_user_id,
@@ -566,11 +815,15 @@ export async function transitionServiceBooking(bookingId, actorUser, body = {}, 
     );
 
     const historyNote =
-      note ||
-      (targetMechanicName ? `Assigned mechanic: ${targetMechanicName}. ` : '') +
-        (effectiveStatus === 'reschedule_requested'
-          ? `Proposed alternative slot: ${nextProposedDate} (${nextProposedSlot}).`
-          : `Status updated to ${effectiveStatus}.`);
+      rescheduleDecisionTag === 'rejected'
+        ? `${RESCHEDULE_REJECTED_PREFIX} ${note || body.reason || 'Requested reschedule declined; original schedule retained.'}`
+        : rescheduleDecisionTag === 'accepted'
+          ? note || `Reschedule accepted for ${toIsoDateOnly(nextScheduledDate)} (${nextScheduledSlot}).`
+          : note ||
+            (targetMechanicName ? `Assigned mechanic: ${targetMechanicName}. ` : '') +
+              (effectiveStatus === 'reschedule_requested'
+                ? `Requested reschedule to ${nextProposedDate} (${nextProposedSlot}).`
+                : `Status updated to ${effectiveStatus}.`);
 
     await conn.query(
       `INSERT INTO service_booking_status_history (booking_id, from_status, to_status, actor_user_id, actor_role, note)
@@ -612,13 +865,18 @@ export async function transitionServiceBooking(bookingId, actorUser, body = {}, 
   // Send notifications cleanly after commit
   const effectiveLabel = (body.status || previousStatus).replace(/_/g, ' ');
   if (customerNotifyId && customerNotifyId !== actorUser.id) {
+    const custMessage = body.proposedDate
+      ? `Provider proposed an alternative schedule (${body.proposedDate} at ${body.proposedTimeSlot}). Confirm from your dashboard.`
+      : previousStatus === 'reschedule_requested' && body.status === 'rejected' && body.keepOriginalSchedule
+        ? `Your reschedule request on booking #${bookingCode} was declined. Original appointment schedule remains active.`
+        : previousStatus === 'reschedule_requested' && ['confirmed', 'accepted'].includes(body.status)
+          ? `Your reschedule request on booking #${bookingCode} was approved by the garage!`
+          : `Your service booking #${bookingCode} status is now "${effectiveLabel}".`;
     await createNotification({
       userId: customerNotifyId,
       type: 'booking_update',
       title: `Booking #${bookingCode}: ${effectiveLabel}`,
-      message: body.proposedDate
-        ? `Provider proposed an alternative schedule (${body.proposedDate} at ${body.proposedTimeSlot}). Confirm from your dashboard.`
-        : `Your service booking #${bookingCode} status is now "${effectiveLabel}".`,
+      message: custMessage,
       linkUrl: '/customer-dashboard?tab=bookings',
       referenceType: 'service_booking',
       referenceId: bookingId,
@@ -629,9 +887,12 @@ export async function transitionServiceBooking(bookingId, actorUser, body = {}, 
       userId: target.userId,
       type: 'booking_update',
       title: `Service Booking #${bookingCode}: ${effectiveLabel}`,
-      message: targetMechanicName
-        ? `Mechanic ${targetMechanicName} assigned to booking #${bookingCode}.`
-        : `Booking #${bookingCode} updated to "${effectiveLabel}".`,
+      message:
+        actorUser.role === 'customer' && body.status === 'reschedule_requested'
+          ? `Customer requested reschedule to ${body.proposedDate} (${body.proposedTimeSlot}) on booking #${bookingCode}.`
+          : targetMechanicName
+            ? `Mechanic ${targetMechanicName} assigned to booking #${bookingCode}.`
+            : `Booking #${bookingCode} updated to "${effectiveLabel}".`,
       linkUrl: target.link,
       referenceType: 'service_booking',
       referenceId: bookingId,

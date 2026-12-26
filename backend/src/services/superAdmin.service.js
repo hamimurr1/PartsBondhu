@@ -480,21 +480,77 @@ export async function getOrderDetailSuperAdmin(orderId) {
   };
 }
 
-export async function listProductsAndInventorySuperAdmin({ page = 1, limit = 25, search = '', approvalStatus = '', stockFilter = '' } = {}) {
+export async function listProductsAndInventorySuperAdmin({
+  page = 1,
+  limit = 25,
+  search = '',
+  category = '',
+  brand = '',
+  merchantId = '',
+  minPrice = '',
+  maxPrice = '',
+  approvalStatus = '',
+  stockFilter = '',
+  range = 'all',
+  startDate = '',
+  endDate = '',
+  sortBy = 'updated_at',
+  sortDir = 'desc',
+} = {}) {
   const where = ['1=1'];
   const params = [];
   if (search) {
     const like = `%${search.trim()}%`;
-    where.push('(p.id LIKE ? OR p.name LIKE ? OR p.part_number LIKE ? OR m.shop_name LIKE ? OR u.name LIKE ?)');
-    params.push(like, like, like, like, like);
+    where.push('(p.id LIKE ? OR p.name LIKE ? OR p.part_number LIKE ? OR m.shop_name LIKE ? OR u.name LIKE ? OR u.email LIKE ? OR mb.name LIKE ?)');
+    params.push(like, like, like, like, like, like, like);
+  }
+  if (category) {
+    where.push('p.product_category_id = ?');
+    params.push(category);
+  }
+  if (brand) {
+    where.push('(p.brand_id = ? OR LOWER(mb.name) = LOWER(?))');
+    params.push(brand, brand);
+  }
+  if (merchantId) {
+    where.push('p.merchant_id = ?');
+    params.push(merchantId);
+  }
+  if (minPrice !== '' && Number.isFinite(Number(minPrice))) {
+    where.push('p.price >= ?');
+    params.push(Number(minPrice));
+  }
+  if (maxPrice !== '' && Number.isFinite(Number(maxPrice))) {
+    where.push('p.price <= ?');
+    params.push(Number(maxPrice));
   }
   if (approvalStatus) {
     where.push('p.approval_status = ?');
     params.push(approvalStatus);
   }
-  if (stockFilter === 'low') where.push('inv.stock_quantity > 0 AND inv.stock_quantity <= inv.low_stock_threshold');
-  else if (stockFilter === 'out') where.push('inv.stock_quantity = 0');
+  if (stockFilter === 'in_stock') where.push('inv.stock_quantity > 0');
+  else if (stockFilter === 'low') where.push('inv.stock_quantity > 0 AND inv.stock_quantity <= inv.low_stock_threshold');
+  else if (stockFilter === 'out') where.push('COALESCE(inv.stock_quantity, 0) = 0');
   else if (stockFilter === 'archived') where.push("p.status = 'archived'");
+
+  if (range === 'today') where.push('DATE(p.updated_at) = CURDATE()');
+  else if (range === '7d') where.push('p.updated_at >= DATE_SUB(NOW(), INTERVAL 7 DAY)');
+  else if (range === '30d') where.push('p.updated_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)');
+  else if (range === 'custom' && startDate && endDate) {
+    where.push('DATE(p.updated_at) BETWEEN ? AND ?');
+    params.push(startDate, endDate);
+  }
+
+  const SORT_MAP = {
+    updated_at: 'p.updated_at',
+    created_at: 'p.created_at',
+    price: 'p.price',
+    stock_quantity: 'inv.stock_quantity',
+    name: 'p.name',
+    approval_status: 'p.approval_status',
+  };
+  const orderCol = SORT_MAP[sortBy] || 'p.updated_at';
+  const orderDir = String(sortDir).toLowerCase() === 'asc' ? 'ASC' : 'DESC';
 
   const whereSql = `WHERE ${where.join(' AND ')}`;
   const safeLimit = Math.max(1, Math.min(100, Number(limit) || 25));
@@ -507,26 +563,51 @@ export async function listProductsAndInventorySuperAdmin({ page = 1, limit = 25,
      LEFT JOIN inventory inv ON inv.product_id = p.id
      LEFT JOIN merchants m ON m.id = p.merchant_id
      LEFT JOIN users u ON u.id = p.seller_user_id
+     LEFT JOIN machine_brands mb ON mb.id = p.brand_id
      ${whereSql}`,
     params
   );
 
   const [rows] = await pool.query(
     `SELECT p.*, inv.stock_quantity, inv.low_stock_threshold, inv.warehouse_location,
-            m.shop_name AS merchant_name, u.name AS seller_name, u.role AS seller_role,
+            pc.name AS category_name, mb.name AS brand_name,
+            m.shop_name AS merchant_name, u.name AS seller_name, u.email AS seller_email, u.role AS seller_role,
+            (SELECT image_url FROM product_images pi WHERE pi.product_id = p.id ORDER BY pi.is_primary DESC, pi.sort_order ASC LIMIT 1) AS primary_image,
             COALESCE(SUM(CASE WHEN o.status != 'cancelled' THEN oi.quantity ELSE 0 END), 0) AS units_sold
      FROM products p
      LEFT JOIN inventory inv ON inv.product_id = p.id
+     LEFT JOIN product_categories pc ON pc.id = p.product_category_id
+     LEFT JOIN machine_brands mb ON mb.id = p.brand_id
      LEFT JOIN merchants m ON m.id = p.merchant_id
      LEFT JOIN users u ON u.id = p.seller_user_id
      LEFT JOIN order_items oi ON oi.product_id = p.id
      LEFT JOIN orders o ON o.id = oi.order_id
      ${whereSql}
      GROUP BY p.id
-     ORDER BY p.created_at DESC
+     ORDER BY ${orderCol} ${orderDir}
      LIMIT ? OFFSET ?`,
     [...params, safeLimit, offset]
   );
+
+  const prodIds = rows.map((r) => r.id);
+  const compatByProd = new Map();
+  if (prodIds.length > 0) {
+    const [compatRows] = await pool.query(
+      `SELECT id, product_id, brand_name AS brandName, model_name AS modelName, year_from AS yearFrom, year_to AS yearTo, fitment_notes AS fitmentNotes
+       FROM product_compatibility WHERE product_id IN (${prodIds.map(() => '?').join(', ')}) ORDER BY id ASC`,
+      prodIds
+    );
+    for (const c of compatRows) {
+      if (!compatByProd.has(c.product_id)) compatByProd.set(c.product_id, []);
+      compatByProd.get(c.product_id).push({
+        brandName: c.brandName,
+        modelName: c.modelName,
+        yearFrom: c.yearFrom,
+        yearTo: c.yearTo,
+        fitmentNotes: c.fitmentNotes,
+      });
+    }
+  }
 
   const [movements] = await pool.query(
     `SELECT im.*, p.name AS product_name, p.part_number
@@ -541,20 +622,34 @@ export async function listProductsAndInventorySuperAdmin({ page = 1, limit = 25,
     items: rows.map((p) => ({
       id: p.id,
       name: p.name,
+      nameBn: p.name_bn,
+      description: p.description || '',
       partNumber: p.part_number,
       machineType: p.machine_category_id,
+      brandId: p.brand_id,
+      brandName: p.brand_name || p.brand_id,
+      categoryId: p.product_category_id,
+      categoryName: p.category_name || p.product_category_id,
+      primaryModel: p.primary_model || '',
       condition: p.condition_type,
       price: Number(p.price),
+      originalPrice: p.original_price ? Number(p.original_price) : null,
       stockCount: Number(p.stock_quantity ?? 0),
       lowStockThreshold: Number(p.low_stock_threshold ?? 5),
       isLowStock: Number(p.stock_quantity ?? 0) <= Number(p.low_stock_threshold ?? 5),
       status: p.status,
       approvalStatus: p.approval_status,
       listingType: p.listing_type,
+      merchantId: p.merchant_id,
+      ownerId: p.seller_user_id,
       ownerName: p.merchant_name || p.seller_name,
+      ownerEmail: p.seller_email,
       ownerRole: p.seller_role,
+      primaryImage: p.primary_image || null,
+      compatibility: compatByProd.get(p.id) || [],
       unitsSold: Number(p.units_sold || 0),
       createdAt: p.created_at,
+      updatedAt: p.updated_at,
     })),
     movements,
     pagination: { page: safePage, limit: safeLimit, total, totalPages: Math.ceil(total / safeLimit) },
@@ -665,25 +760,59 @@ export async function listShipmentsSuperAdmin({ page = 1, limit = 25, status = '
   };
 }
 
-export async function listAuditLogsSuperAdmin({ page = 1, limit = 30, action = '', search = '', securityOnly = false } = {}) {
+export async function listAuditLogsSuperAdmin({
+  page = 1,
+  limit = 30,
+  action = '',
+  entityType = '',
+  actorUserId = '',
+  recordId = '',
+  range = 'all',
+  startDate = '',
+  endDate = '',
+  search = '',
+  securityOnly = false,
+  sortDir = 'desc',
+} = {}) {
   const where = [];
   const params = [];
   if (action) {
     where.push('al.action LIKE ?');
     params.push(`%${action.trim()}%`);
   }
+  if (entityType) {
+    where.push('al.entity_type = ?');
+    params.push(entityType.trim());
+  }
+  if (actorUserId) {
+    where.push('al.actor_user_id = ?');
+    params.push(actorUserId.trim());
+  }
+  if (recordId) {
+    where.push('al.entity_id LIKE ?');
+    params.push(`%${recordId.trim()}%`);
+  }
+  if (range === 'today') where.push('DATE(al.created_at) = CURDATE()');
+  else if (range === '7d') where.push('al.created_at >= DATE_SUB(NOW(), INTERVAL 7 DAY)');
+  else if (range === '30d') where.push('al.created_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)');
+  else if (range === '90d') where.push('al.created_at >= DATE_SUB(NOW(), INTERVAL 90 DAY)');
+  else if (range === 'custom' && startDate && endDate) {
+    where.push('DATE(al.created_at) BETWEEN ? AND ?');
+    params.push(startDate, endDate);
+  }
   if (securityOnly) {
-    where.push("(al.action LIKE 'AUTH_%' OR al.action LIKE 'SUPER_ADMIN_%' OR al.action LIKE 'ADMIN_USER_%')");
+    where.push("(al.action LIKE 'AUTH_%' OR al.action LIKE 'SUPER_ADMIN_%' OR al.action LIKE 'ADMIN_USER_%' OR al.action LIKE '%IMMUTABLE%')");
   }
   if (search) {
     const like = `%${search.trim()}%`;
-    where.push('(al.action LIKE ? OR al.entity_id LIKE ? OR u.name LIKE ? OR u.email LIKE ?)');
-    params.push(like, like, like, like);
+    where.push('(al.action LIKE ? OR al.entity_id LIKE ? OR al.entity_type LIKE ? OR u.name LIKE ? OR u.email LIKE ? OR CAST(al.details_json AS CHAR) LIKE ?)');
+    params.push(like, like, like, like, like, like);
   }
   const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
   const safeLimit = Math.max(1, Math.min(100, Number(limit) || 30));
   const safePage = Math.max(1, Number(page) || 1);
   const offset = (safePage - 1) * safeLimit;
+  const orderDir = String(sortDir).toLowerCase() === 'asc' ? 'ASC' : 'DESC';
 
   const [[cnt]] = await pool.query(
     `SELECT COUNT(*) AS total FROM audit_logs al LEFT JOIN users u ON u.id = al.actor_user_id ${whereSql}`,
@@ -694,7 +823,7 @@ export async function listAuditLogsSuperAdmin({ page = 1, limit = 30, action = '
      FROM audit_logs al
      LEFT JOIN users u ON u.id = al.actor_user_id
      ${whereSql}
-     ORDER BY al.created_at DESC, al.id DESC
+     ORDER BY al.created_at ${orderDir}, al.id ${orderDir}
      LIMIT ? OFFSET ?`,
     [...params, safeLimit, offset]
   );

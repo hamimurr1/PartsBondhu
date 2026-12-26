@@ -179,7 +179,8 @@ test('P5-03: Garage registration, media, services, private verification doc & un
   });
   assert.equal(saveGar.status, 201, JSON.stringify(saveGar.json));
   createdGarageId = saveGar.json.data.garage.id;
-  assert.equal(saveGar.json.data.garage.verificationStatus, 'draft');
+  // Newly registered garage_owner starts in 'pending' verification (visible in admin review queue, hidden publicly)
+  assert.equal(saveGar.json.data.garage.verificationStatus, 'pending');
   assert.equal(saveGar.json.data.garage.isVerified, false);
 
   // Unverified garage MUST NOT appear publicly or be returned as verified

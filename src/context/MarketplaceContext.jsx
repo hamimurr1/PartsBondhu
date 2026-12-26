@@ -20,7 +20,7 @@ export const MarketplaceProvider = ({ children }) => {
   const refreshCatalog = useCallback(async () => {
     try {
       const [prodRes, shopsRes] = await Promise.allSettled([
-        apiRequest('/products?limit=60'),
+        apiRequest('/products?limit=100'),
         marketplaceApi.discoverShops(),
       ]);
       if (prodRes.status === 'fulfilled' && prodRes.value?.success && Array.isArray(prodRes.value.data) && prodRes.value.data.length > 0) {

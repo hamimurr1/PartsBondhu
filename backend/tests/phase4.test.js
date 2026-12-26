@@ -7,6 +7,8 @@ import { pool } from '../src/config/db.js';
 import { runSeeds } from '../database/seeds/seed.js';
 import { bootstrapSuperAdminAccount } from '../src/utils/bootstrapSuperAdmin.js';
 
+process.env.NODE_ENV = 'test';
+
 let server;
 let baseUrl;
 let originUrl;

@@ -68,6 +68,11 @@ export default function MechanicDetailPage() {
                     <ShieldCheck className="w-3 h-3" /> Verified Mechanic
                   </span>
                 )}
+                {mechanic.isDemo && (
+                  <span className="px-2.5 py-0.5 rounded-full bg-amber-400 text-[#14213D] text-[10px] font-black uppercase">
+                    DEMO / SAMPLE
+                  </span>
+                )}
               </div>
               <p className="text-sm text-[#C5A46D] font-semibold">{mechanic.headline || 'Automotive Technician'}</p>
               <div className="flex flex-wrap items-center gap-4 text-xs text-[#AEBBCB]">

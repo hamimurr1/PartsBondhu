@@ -4,6 +4,13 @@ import { processUploadedPartImage } from './storage.service.js';
 import { discoverShops } from './shop.service.js';
 import { discoverGarages } from './garage.service.js';
 import { discoverMechanics } from './mechanic.service.js';
+import {
+  AUTOMOTIVE_TOPICS,
+  buildDiagnosticFollowUp,
+  formatStructuredTroubleshootingReply,
+  getTopicById,
+  matchTroubleshootingTopic,
+} from '../data/automotiveKnowledgeBase.js';
 
 export function getAiProviderCapabilities() {
   const visionProvider = process.env.AI_VISION_PROVIDER && process.env.AI_VISION_PROVIDER !== 'none'
@@ -15,9 +22,17 @@ export function getAiProviderCapabilities() {
     : null;
 
   return {
-    nlu: 'partsbondhu-multilingual-nlu-v3',
+    nlu: 'partsbondhu-automotive-nlu-v4',
+    knowledgeTopics: AUTOMOTIVE_TOPICS.length,
     languages: ['bn', 'en', 'banglish'],
     databaseGrounded: true,
+    troubleshootingEnabled: true,
+    voicePipeline: {
+      ttsProvider: 'edge-neural',
+      banglaVoice: process.env.TTS_BANGLA_VOICE || 'bn-BD-PradeepNeural',
+      englishVoice: process.env.TTS_ENGLISH_VOICE || 'en-IN-PrabhatNeural',
+      asrMode: 'browser-web-speech-sequential',
+    },
     visionConfigured: Boolean(visionProvider),
     visionProvider: visionProvider || 'awaiting-vision-api-key',
     setupDoc: 'Set GEMINI_API_KEY or OPENAI_API_KEY and AI_VISION_PROVIDER in backend/.env to enable automated photo recognition.',
@@ -34,6 +49,9 @@ const EMPTY_INQUIRY = {
   condition: '',
   budget: '',
   location: '',
+  activeTopicId: '',
+  symptomSeverity: '',
+  lastIntent: '',
 };
 
 /**
@@ -45,10 +63,12 @@ export function extractSlotsFromText(message = '', prev = EMPTY_INQUIRY) {
 
   const brandRules = [
     { keys: ['yamaha', 'ইয়ামাহা', 'ইয়ামাহা'], brand: 'Yamaha', machine: 'motorcycles' },
-    { keys: ['honda', 'হন্ডা', 'হোন্ডা'], brand: 'Honda', machine: 'motorcycles' },
+    { keys: ['honda', 'হন্ডা', 'হোন্ডা', 'vezel', 'civic', 'grace', 'shine', 'hornet'], brand: 'Honda', machine: 'cars' },
     { keys: ['bajaj', 'বাজাজ', 'pulsar', 'পালসার'], brand: 'Bajaj', machine: 'motorcycles' },
-    { keys: ['suzuki', 'সুজুকি', 'gixxer', 'জিক্সার'], brand: 'Suzuki', machine: 'motorcycles' },
-    { keys: ['toyota', 'টয়োটা', 'axio', 'এক্সিও', 'allion', 'premio'], brand: 'Toyota', machine: 'cars' },
+    { keys: ['suzuki', 'সুজুকি', 'gixxer', 'জিক্সার', 'swift', 'সুইফট'], brand: 'Suzuki', machine: 'motorcycles' },
+    { keys: ['toyota', 'টয়োটা', 'axio', 'এক্সিও', 'allion', 'premio', 'corolla', 'hiace'], brand: 'Toyota', machine: 'cars' },
+    { keys: ['nissan', 'নিসান', 'x-trail', 'xtrail'], brand: 'Nissan', machine: 'cars' },
+    { keys: ['mitsubishi', 'মিতসুবিশি', 'lancer', 'ল্যান্সার'], brand: 'Mitsubishi', machine: 'cars' },
     { keys: ['sonalika', 'সোনালিকা'], brand: 'Sonalika', machine: 'tractors' },
     { keys: ['dongfeng', 'ডংফেং'], brand: 'Dongfeng', machine: 'power_tillers' },
     { keys: ['tata', 'টাটা'], brand: 'Tata', machine: 'commercial' },
@@ -69,7 +89,7 @@ export function extractSlotsFromText(message = '', prev = EMPTY_INQUIRY) {
     { regex: /\b(cb\s*shine|cb\s*hornet|shine|hornet)\b/i, val: (m) => m[1].replace(/\b\w/g, (c) => c.toUpperCase()) },
     { regex: /\b(pulsar\s*1[58]0)\b/i, val: (m) => m[1].replace(/\b\w/g, (c) => c.toUpperCase()) },
     { regex: /\b(gixxer(\s*sf)?)\b/i, val: (m) => m[1].replace(/\b\w/g, (c) => c.toUpperCase()) },
-    { regex: /\b(axio|allion|premio|probox)\b/i, val: (m) => m[1].charAt(0).toUpperCase() + m[1].slice(1).toLowerCase() },
+    { regex: /\b(axio|allion|premio|corolla|hiace|probox|vezel|civic|grace|x-?trail|swift|lancer)\b/i, val: (m) => m[1].toLowerCase().includes('trail') ? 'X-Trail' : m[1].charAt(0).toUpperCase() + m[1].slice(1).toLowerCase() },
     { regex: /\b(di\s*35|750|df-?1[25]|ace\s*207|6bt)\b/i, val: (m) => m[1].toUpperCase() },
   ];
 
@@ -86,12 +106,20 @@ export function extractSlotsFromText(message = '', prev = EMPTY_INQUIRY) {
   if (!next.model && /\bfz\b/i.test(q)) next.model = 'FZ';
 
   const partRules = [
+    { keys: ['brake disc', 'rotor', 'ব্রেক ডিস্ক'], part: 'Brake Disc' },
     { keys: ['brake pad', 'brake', 'ব্রেক প্যাড', 'ব্রেক'], part: 'Brake Pad' },
+    { keys: ['shock absorber', 'strut', 'suspension', 'শক অ্যাবজরবার'], part: 'Shock Absorber' },
+    { keys: ['alternator', 'অল্টারনেটর'], part: 'Alternator' },
+    { keys: ['radiator', 'রেডিয়েটর', 'কুলিং'], part: 'Radiator' },
+    { keys: ['tyre', 'tire', 'alloy wheel', 'টায়ার', 'রিম'], part: 'Tyre & Wheel' },
+    { keys: ['floor mat', 'steering cover', 'ফ্লোর ম্যাট'], part: 'Interior Accessory' },
+    { keys: ['ignition coil', 'ইগনিশন কয়েল'], part: 'Ignition Coil' },
     { keys: ['chain sprocket', 'chain', 'sprocket', 'চেইন', 'স্প্রকেট'], part: 'Chain Sprocket Kit' },
     { keys: ['clutch plate', 'clutch', 'klach', 'ক্লাচ'], part: 'Clutch Plate Kit' },
     { keys: ['horn', 'হর্ন'], part: 'Electric Horn' },
     { keys: ['oil filter', 'অয়েল ফিল্টার', 'অয়েল ফিল্টার'], part: 'Oil Filter' },
-    { keys: ['air filter', 'এয়ার ফিল্টার', 'ফিল্টার'], part: 'Air Filter' },
+    { keys: ['air filter', 'এয়ার ফিল্টার'], part: 'Air Filter' },
+    { keys: ['fuel filter', 'ফুয়েল ফিল্টার'], part: 'Fuel Filter' },
     { keys: ['spark plug', 'plug', 'স্পার্ক প্লাগ', 'প্লাগ'], part: 'Spark Plug' },
     { keys: ['hydraulic pump', 'hydraulic', 'হাইড্রোলিক পাম্প'], part: 'Hydraulic Lift Pump' },
     { keys: ['engine head', 'cylinder head', 'ইঞ্জিন হেড', 'সিলিন্ডার হেড'], part: 'Engine Cylinder Head' },
@@ -141,15 +169,31 @@ export function extractSlotsFromText(message = '', prev = EMPTY_INQUIRY) {
     { key: 'bangshal', val: 'Bangshal' },
     { key: 'বংশাল', val: 'Bangshal' },
     { key: 'dholairkhal', val: 'Dholairkhal' },
+    { key: 'dholai khal', val: 'Dholai Khal' },
     { key: 'ধোলাইখাল', val: 'Dholairkhal' },
     { key: 'mirpur', val: 'Mirpur' },
     { key: 'মিরপুর', val: 'Mirpur' },
+    { key: 'uttara', val: 'Uttara' },
+    { key: 'উত্তরা', val: 'Uttara' },
+    { key: 'mohammadpur', val: 'Mohammadpur' },
+    { key: 'মোহাম্মদপুর', val: 'Mohammadpur' },
+    { key: 'dhanmondi', val: 'Dhanmondi' },
+    { key: 'ধানমন্ডি', val: 'Dhanmondi' },
+    { key: 'jatrabari', val: 'Jatrabari' },
+    { key: 'যাত্রাবাড়ী', val: 'Jatrabari' },
+    { key: 'narayanganj', val: 'Narayanganj' },
+    { key: 'নারায়ণগঞ্জ', val: 'Narayanganj' },
+    { key: 'cumilla', val: 'Cumilla' },
+    { key: 'কুমিল্লা', val: 'Cumilla' },
     { key: 'gazipur', val: 'Gazipur' },
     { key: 'গাজীপুর', val: 'Gazipur' },
     { key: 'chattogram', val: 'Chattogram' },
     { key: 'chittagong', val: 'Chattogram' },
+    { key: 'চট্টগ্রাম', val: 'Chattogram' },
     { key: 'narsingdi', val: 'Narsingdi' },
+    { key: 'নরসিংদী', val: 'Narsingdi' },
     { key: 'dhaka', val: 'Dhaka' },
+    { key: 'ঢাকা', val: 'Dhaka' },
   ];
   for (const lk of locKeys) {
     if (q.includes(lk.key)) {
@@ -194,12 +238,21 @@ export async function searchDatabaseParts(inquiry) {
   const condition = inquiry.condition === 'new' || inquiry.condition === 'used' ? inquiry.condition : '';
 
   const partKeywordMap = {
-    'Brake Pad': 'brake',
+    'Brake Disc': 'brake disc',
+    'Brake Pad': 'brake pad',
+    'Shock Absorber': 'shock absorber',
+    'Alternator': 'alternator',
+    'Radiator': 'radiator',
+    'Tyre & Wheel': 'tyre',
+    'Interior Accessory': 'floor mat',
+    'Ignition Coil': 'ignition coil',
     'Chain Sprocket Kit': 'sprocket',
     'Clutch Plate Kit': 'clutch',
     'Electric Horn': 'horn',
     'Oil Filter': 'oil filter',
     'Air Filter': 'air filter',
+    'Fuel Filter': 'fuel filter',
+    'Spark Plug': 'spark plug',
     'Hydraulic Lift Pump': 'hydraulic',
     'Engine Cylinder Head': 'head',
     'Headlight Unit': 'headlight',
@@ -413,12 +466,202 @@ export async function handleAiChat({ message, inquiryState = {}, vehicleContext 
   }
 
   const baseline = {
+    ...EMPTY_INQUIRY,
     ...inquiryState,
     brand: inquiryState.brand || vehicleContext.brand || '',
     model: inquiryState.model || vehicleContext.model || '',
     year: inquiryState.year || vehicleContext.year || '',
   };
+
+  // Load authenticated user's saved default vehicle when no vehicle context is set yet
+  let savedVehicle = null;
+  if (actorUser?.id && !baseline.brand) {
+    try {
+      const [[veh]] = await pool.query(
+        `SELECT id, machine_category_id, brand_name, model_name, vehicle_year, registration_no
+         FROM customer_vehicles
+         WHERE user_id = ?
+         ORDER BY is_default DESC, updated_at DESC
+         LIMIT 1`,
+        [actorUser.id]
+      );
+      if (veh) {
+        savedVehicle = veh;
+        if (!baseline.brand && veh.brand_name) baseline.brand = veh.brand_name;
+        if (!baseline.model && veh.model_name) baseline.model = veh.model_name;
+        if (!baseline.year && veh.vehicle_year) baseline.year = String(veh.vehicle_year);
+        if (!baseline.machineType && veh.machine_category_id) baseline.machineType = veh.machine_category_id;
+      }
+    } catch {
+      // ignore optional saved vehicle lookup failure
+    }
+  }
+
   const updated = extractSlotsFromText(message, baseline);
+
+  // -------------------------------------------------------------------------
+  // Automotive Troubleshooting Follow-Up Narrowing (remembers activeTopicId)
+  // -------------------------------------------------------------------------
+  if (inquiryState?.activeTopicId) {
+    const prevTopic = getTopicById(inquiryState.activeTopicId);
+    if (prevTopic) {
+      const followUp = buildDiagnosticFollowUp({ topic: prevTopic, message, isBangla });
+      if (followUp) {
+        const cityFilter = ['Dhaka', 'Gazipur', 'Chattogram', 'Narsingdi', 'Narayanganj', 'Cumilla', 'Sylhet'].includes(updated.location)
+          ? updated.location
+          : '';
+        const areaFilter = updated.location && !cityFilter ? updated.location : '';
+        const [garages, mechanics] = await Promise.all([
+          discoverGarages({
+            city: cityFilter,
+            area: areaFilter,
+            serviceCategory: prevTopic.serviceCategory || '',
+            vehicleCategory: prevTopic.vehicleType === 'any' ? '' : prevTopic.vehicleType,
+          }).catch(() => []),
+          discoverMechanics({
+            city: cityFilter,
+            area: areaFilter,
+            specialty: prevTopic.serviceCategory || '',
+            vehicleCategory: prevTopic.vehicleType === 'any' ? '' : prevTopic.vehicleType,
+          }).catch(() => []),
+        ]);
+
+        const topGarages = garages.slice(0, 2);
+        const topMechanics = mechanics.slice(0, 2);
+
+        return {
+          id: `meku-${Date.now()}`,
+          sender: 'ai',
+          isDemo: false,
+          source: 'mysql-database',
+          outcomeState: prevTopic.severity === 'critical' ? 'not-found' : 'speaking',
+          topicId: prevTopic.id,
+          severity: prevTopic.severity,
+          updatedInquiry: {
+            ...updated,
+            activeTopicId: prevTopic.id,
+            symptomSeverity: prevTopic.severity,
+            lastIntent: 'troubleshooting_followup',
+          },
+          textBn: followUp.textBn,
+          textEn: followUp.textEn,
+          spokenTextBn: followUp.textBn,
+          spokenTextEn: followUp.textEn,
+          safetyNotice: prevTopic.severity === 'critical'
+            ? (isBangla ? prevTopic.safetyWarningsBn[0] : prevTopic.safetyWarningsEn[0])
+            : undefined,
+          recommendedGarages: topGarages,
+          recommendedMechanics: topMechanics,
+          recommendedProducts: [],
+          suggestedActions: [
+            { label: isBangla ? 'গ্যারেজ খুঁজুন' : 'Browse Garages', to: '/garages' },
+            { label: isBangla ? 'মেকানিক খুঁজুন' : 'Find a Mechanic', to: '/mechanics' },
+            { label: isBangla ? 'সার্ভিস বুক করুন' : 'Book Service', to: '/book-service' },
+          ],
+          time: timestamp,
+        };
+      }
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // Automotive Troubleshooting Knowledge Base Match (Bangla / Banglish / EN)
+  // -------------------------------------------------------------------------
+  const matchedTopic = matchTroubleshootingTopic(message, updated);
+  if (matchedTopic) {
+    const { textBn, textEn } = formatStructuredTroubleshootingReply(matchedTopic);
+    const cityFilter = ['Dhaka', 'Gazipur', 'Chattogram', 'Narsingdi', 'Narayanganj', 'Cumilla', 'Sylhet'].includes(updated.location)
+      ? updated.location
+      : '';
+    const areaFilter = updated.location && !cityFilter ? updated.location : '';
+
+    const [verifiedGarages, verifiedMechanics] = await Promise.all([
+      discoverGarages({
+        city: cityFilter,
+        area: areaFilter,
+        serviceCategory: matchedTopic.serviceCategory || '',
+        vehicleCategory: matchedTopic.vehicleType === 'any' ? '' : matchedTopic.vehicleType,
+        verifiedOnly: true,
+      }).catch(() => []),
+      discoverMechanics({
+        city: cityFilter,
+        area: areaFilter,
+        specialty: matchedTopic.serviceCategory || '',
+        vehicleCategory: matchedTopic.vehicleType === 'any' ? '' : matchedTopic.vehicleType,
+      }).catch(() => []),
+    ]);
+
+    // Only suggest parts from live MySQL if brand/model is known (never guess vehicle compatibility!)
+    let liveParts = [];
+    if (updated.brand && updated.model && matchedTopic.partSearchTerms?.length > 0) {
+      try {
+        const partRes = await queryProducts({
+          brand: updated.brand,
+          model: updated.model,
+          search: matchedTopic.partSearchTerms[0],
+          limit: 3,
+        });
+        liveParts = partRes.items || [];
+      } catch {
+        liveParts = [];
+      }
+    }
+
+    const spokenTextBn = `${matchedTopic.titleBn}। ${matchedTopic.meaningBn} ${
+      matchedTopic.severity === 'critical' ? matchedTopic.safetyWarningsBn[0] + ' ' : ''
+    }নিশ্চিতভাবে বুঝতে বলুন: ${matchedTopic.questionsBn[0]}`;
+    const spokenTextEn = `${matchedTopic.titleEn}. ${matchedTopic.meaningEn} ${
+      matchedTopic.severity === 'critical' ? matchedTopic.safetyWarningsEn[0] + ' ' : ''
+    }To narrow it down: ${matchedTopic.questionsEn[0]}`;
+
+    const vehicleNoteBn = savedVehicle
+      ? `\n\n_আপনার সেভ করা গাড়ি: ${savedVehicle.brand_name} ${savedVehicle.model_name}${savedVehicle.vehicle_year ? ` (${savedVehicle.vehicle_year})` : ''}।_`
+      : '';
+    const vehicleNoteEn = savedVehicle
+      ? `\n\n_Using your saved vehicle: ${savedVehicle.brand_name} ${savedVehicle.model_name}${savedVehicle.vehicle_year ? ` (${savedVehicle.vehicle_year})` : ''}._`
+      : '';
+
+    return {
+      id: `meku-${Date.now()}`,
+      sender: 'ai',
+      isDemo: false,
+      source: 'mysql-database',
+      outcomeState: matchedTopic.severity === 'critical' ? 'not-found' : 'speaking',
+      topicId: matchedTopic.id,
+      severity: matchedTopic.severity,
+      updatedInquiry: {
+        ...updated,
+        activeTopicId: matchedTopic.id,
+        symptomSeverity: matchedTopic.severity,
+        lastIntent: 'troubleshooting',
+      },
+      textBn: `${textBn}${vehicleNoteBn}`,
+      textEn: `${textEn}${vehicleNoteEn}`,
+      spokenTextBn,
+      spokenTextEn,
+      quickReplies: isBangla ? matchedTopic.questionsBn.slice(0, 2) : matchedTopic.questionsEn.slice(0, 2),
+      safetyNotice:
+        matchedTopic.severity === 'critical'
+          ? (isBangla ? matchedTopic.safetyWarningsBn[0] : matchedTopic.safetyWarningsEn[0])
+          : undefined,
+      recommendedProducts: liveParts.map((p) => ({
+        ...p,
+        aiFitmentNote: `Related part for ${updated.brand} ${updated.model} (verify before purchase)`,
+      })),
+      recommendedGarages: verifiedGarages.slice(0, 2),
+      recommendedMechanics: verifiedMechanics.slice(0, 2),
+      suggestedActions: [
+        { label: isBangla ? 'গ্যারেজ দেখুন' : 'Browse Garages', to: '/garages' },
+        { label: isBangla ? 'মেকানিক খুঁজুন' : 'Find a Mechanic', to: '/mechanics' },
+        { label: isBangla ? 'সার্ভিস বুক করুন' : 'Book Service', to: '/book-service' },
+        ...(matchedTopic.partSearchTerms?.[0]
+          ? [{ label: isBangla ? 'সংশ্লিষ্ট পার্টস দেখুন' : 'Search Related Parts', to: `/marketplace?search=${encodeURIComponent(matchedTopic.partSearchTerms[0])}` }]
+          : []),
+      ],
+      time: timestamp,
+    };
+  }
+
   const hasServiceProviderIntent =
     /\b(garage|mechanic|workshop|repair|service|servicing|tune.?up|mistri|mestry|breakdown|ac\s*repair|efi|scan)\b/i.test(q) ||
     q.includes('গ্যারেজ') ||
@@ -429,7 +672,7 @@ export async function handleAiChat({ message, inquiryState = {}, vehicleContext 
     q.includes('নষ্ট');
 
   if (hasServiceProviderIntent && !updated.partName && !updated.partNumber) {
-    const cityFilter = ['Dhaka', 'Gazipur', 'Chattogram', 'Narsingdi', 'Sylhet'].includes(updated.location)
+    const cityFilter = ['Dhaka', 'Gazipur', 'Chattogram', 'Narsingdi', 'Narayanganj', 'Cumilla', 'Sylhet'].includes(updated.location)
       ? updated.location
       : '';
     const areaFilter = updated.location && !cityFilter ? updated.location : '';
@@ -533,7 +776,7 @@ export async function handleAiChat({ message, inquiryState = {}, vehicleContext 
     if (!updated.brand) {
       const quickBrands =
         updated.machineType === 'cars'
-          ? ['Toyota Axio 2015', 'Toyota Allion 2016']
+          ? ['Toyota Axio 2015', 'Toyota Corolla 2018', 'Honda Civic 2017']
           : ['Yamaha FZ V2', 'Honda CB Shine', 'Bajaj Pulsar 150'];
       return {
         id: `meku-${Date.now()}`,
@@ -542,8 +785,8 @@ export async function handleAiChat({ message, inquiryState = {}, vehicleContext 
         source: 'mysql-database',
         outcomeState: 'speaking',
         updatedInquiry: updated,
-        textBn: `ঠিক আছে! আপনার ${updated.machineType === 'cars' ? 'গাড়ির' : 'বাইকের'} ব্র্যান্ড আর মডেলটা বলবেন? (যেমন: ${quickBrands[0]})`,
-        textEn: `Got it! Which brand and model is your ${updated.machineType === 'cars' ? 'car' : 'motorcycle'}? (For example: ${quickBrands[0]})`,
+        textBn: `ঠিক আছে! সঠিক ফিটমেন্ট নিশ্চিত করতে আপনার ${updated.machineType === 'cars' ? 'গাড়ির' : 'বাইকের'} **ব্র্যান্ড, মডেল এবং সাল** বলবেন? (যেমন: ${quickBrands[0]})`,
+        textEn: `Got it! To suggest compatible parts accurately, please tell me your ${updated.machineType === 'cars' ? 'car' : 'motorcycle'} **make, model, and year** (e.g., ${quickBrands[0]}).`,
         quickReplies: quickBrands,
         recommendedProducts: [],
         suggestedActions: [],
@@ -657,13 +900,16 @@ export async function handleAiChat({ message, inquiryState = {}, vehicleContext 
     source: 'mysql-database',
     outcomeState: 'speaking',
     updatedInquiry: updated,
-    textBn: 'আপনি কোন গাড়ি বা বাইকের পার্টস খুঁজছেন? যেমন: *"Yamaha FZ er brake pad lagbe"* লিখুন।',
-    textEn: 'Which car or motorcycle part are you looking for? Try *"I need a clutch plate for Bajaj Pulsar 150"*.',
+    textBn: 'আমি আপনার গাড়ি বা বাইকের **সমস্যা ডায়াগনোসিস**, **সঠিক স্পেয়ার পার্টস**, অথবা **নিকটবর্তী গ্যারেজ/মেকানিক** খুঁজে দিতে পারি। যেমন: *"Amar gari start hocche na"*, *"গাড়ি গরম হয়ে যাচ্ছে"*, বা *"Toyota Axio 2015 brake pad lagbe"*।',
+    textEn: 'I can help troubleshoot **vehicle symptoms**, find **compatible spare parts**, or locate **nearby garages & mechanics**. Try *"Amar gari start hocche na"*, *"My bike is making noise near the chain"*, or *"Toyota Axio 2015 brake pad"*.',
     quickReplies: isBangla
-      ? ['Yamaha FZ er brake pad lagbe.', 'আমার Toyota Axio 2015 এর brake pad লাগবে।']
-      : ['I need a clutch plate for Bajaj Pulsar 150', 'What is the difference between OEM and aftermarket parts?'],
+      ? ['Amar gari start hocche na.', 'গাড়ি গরম হয়ে যাচ্ছে।', 'Amar car er jonno brake pad lagbe.']
+      : ['Amar gari start hocche na.', 'My bike is making noise near the chain.', 'Toyota Axio 2015 brake pad'],
     recommendedProducts: [],
-    suggestedActions: [{ label: isBangla ? 'সব পার্টস দেখুন' : 'Browse Marketplace', to: '/marketplace' }],
+    suggestedActions: [
+      { label: isBangla ? 'গ্যারেজ খুঁজুন' : 'Browse Garages', to: '/garages' },
+      { label: isBangla ? 'সব পার্টস দেখুন' : 'Browse Marketplace', to: '/marketplace' },
+    ],
     time: timestamp,
   };
 }

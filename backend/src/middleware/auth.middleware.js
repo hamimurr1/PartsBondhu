@@ -18,14 +18,17 @@ export async function authenticate(req, _res, next) {
   }
 
   try {
-    const [[row]] = await pool.query('SELECT id, role, is_active FROM users WHERE id = ? LIMIT 1', [decoded.id]);
+    const [[row]] = await pool.query(
+      'SELECT id, role, is_active, must_change_password FROM users WHERE id = ? LIMIT 1',
+      [decoded.id]
+    );
     if (!row) {
       return next(new AppError('User account no longer exists.', 401, 'UNAUTHORIZED'));
     }
     if (!row.is_active) {
       return next(new AppError('This account has been suspended.', 403, 'ACCOUNT_INACTIVE'));
     }
-    req.user = { ...decoded, role: row.role };
+    req.user = { ...decoded, role: row.role, mustChangePassword: Boolean(row.must_change_password) };
     return next();
   } catch (err) {
     return next(err);

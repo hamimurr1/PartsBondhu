@@ -8,6 +8,7 @@ ALTER TABLE users
   MODIFY COLUMN role ENUM('customer', 'merchant', 'individual_seller', 'garage_owner', 'mechanic', 'admin', 'super_admin') NOT NULL DEFAULT 'customer';
 
 -- 2. Extend existing notification types & complaint categories to cover service bookings & providers cleanly
+-- Preserve Phase 6 enum values so re-running never truncates existing records under non-strict MariaDB
 ALTER TABLE notifications
   MODIFY COLUMN type ENUM(
     'order_status',
@@ -19,6 +20,10 @@ ALTER TABLE notifications
     'booking_update',
     'provider_verification',
     'garage_membership',
+    'repair_update',
+    'estimate_approval',
+    'invoice_payment',
+    'warranty_update',
     'system'
   ) NOT NULL DEFAULT 'system';
 
@@ -31,6 +36,9 @@ ALTER TABLE complaints
     'payment',
     'garage_service',
     'mechanic_conduct',
+    'repair_job',
+    'invoice_billing',
+    'warranty_dispute',
     'other'
   ) NOT NULL DEFAULT 'other';
 

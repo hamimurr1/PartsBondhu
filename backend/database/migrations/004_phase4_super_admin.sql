@@ -3,8 +3,9 @@ SET NAMES utf8mb4;
 SET FOREIGN_KEY_CHECKS = 0;
 
 -- 1. Expand user roles to include super_admin + security audit timestamps + normalized phone lookup
+-- Preserve garage_owner & mechanic values so re-running never truncates existing accounts under non-strict MariaDB
 ALTER TABLE users
-  MODIFY COLUMN role ENUM('customer', 'merchant', 'individual_seller', 'admin', 'super_admin') NOT NULL DEFAULT 'customer',
+  MODIFY COLUMN role ENUM('customer', 'merchant', 'individual_seller', 'garage_owner', 'mechanic', 'admin', 'super_admin') NOT NULL DEFAULT 'customer',
   ADD COLUMN IF NOT EXISTS normalized_phone VARCHAR(32) DEFAULT NULL AFTER phone,
   ADD COLUMN IF NOT EXISTS last_login_at TIMESTAMP NULL DEFAULT NULL AFTER is_active,
   ADD COLUMN IF NOT EXISTS suspended_reason VARCHAR(255) DEFAULT NULL AFTER last_login_at,

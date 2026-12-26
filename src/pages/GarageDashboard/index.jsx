@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Building2, ShieldCheck, Wrench, Users, Calendar, FileText, Upload, Plus, Trash2, Check, X,
   MapPin, Navigation, RefreshCw, Eye, Clock,
@@ -9,6 +9,14 @@ import { useMarketplace } from '../../context/MarketplaceContext';
 import { marketplaceApi, fetchPrivateDocumentUrl } from '../../services/marketplaceApi';
 import ProfileManager from '../../components/profile/ProfileManager';
 import RoleRepairWorkspace from '../../components/repairs/RoleRepairWorkspace';
+import {
+  RescheduleStatusBanner,
+  RescheduleRequestForm,
+  BookingHistoryAccordion,
+  BOOKING_TIME_SLOTS,
+  formatShortDate,
+  getDhakaTodayDate,
+} from '../../components/bookings/BookingRescheduleWidgets';
 
 const TABS = [
   { id: 'overview', label: 'Overview' },
@@ -32,11 +40,25 @@ const STATUS_BADGE = {
 export default function GarageDashboardPage() {
   const { user, isLoggedIn, authSource, showToast } = useAuth();
   const { formatPrice } = useMarketplace();
+  const navigate = useNavigate();
   const isApiOwner = Boolean(isLoggedIn && authSource === 'api' && user?.role === 'garage_owner');
 
-  const [tab, setTab] = useState('overview');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialTab = searchParams.get('tab');
+  const [tab, setTabState] = useState(TABS.some((t) => t.id === initialTab) ? initialTab : 'overview');
+  const setTab = (nextTab) => {
+    setTabState(nextTab);
+    setSearchParams({ tab: nextTab });
+  };
+  useEffect(() => {
+    const qTab = searchParams.get('tab');
+    if (qTab && TABS.some((t) => t.id === qTab) && qTab !== tab) {
+      setTabState(qTab);
+    }
+  }, [searchParams]);
   const [workspace, setWorkspace] = useState({ garage: null, services: [], team: [], documents: [] });
   const [bookings, setBookings] = useState([]);
+  const [jobCardsByBooking, setJobCardsByBooking] = useState({});
   const [meta, setMeta] = useState({ serviceAreas: [], serviceCategories: [], machineCategories: [] });
   const [loading, setLoading] = useState(false);
 
@@ -80,19 +102,29 @@ export default function GarageDashboardPage() {
 
   const [docForm, setDocForm] = useState({ docType: 'trade_license', title: '' });
   const [docFile, setDocFile] = useState(null);
-  const [rescheduleTarget, setRescheduleTarget] = useState({ bookingId: '', date: '', slot: '11:00 AM', note: '' });
+  const [rescheduleTarget, setRescheduleTarget] = useState({ bookingId: '', proposedDate: '', proposedTimeSlot: '03:00 PM', note: '' });
+  const [rejectReschedTarget, setRejectReschedTarget] = useState({ bookingId: '', reason: '' });
+  const [bookingSubmitting, setBookingSubmitting] = useState(false);
 
   const loadWorkspace = useCallback(async () => {
     if (!isApiOwner) return;
     setLoading(true);
     try {
-      const [wsRes, bkRes, metaRes] = await Promise.allSettled([
+      const [wsRes, bkRes, metaRes, jcRes] = await Promise.allSettled([
         marketplaceApi.getOwnedGarageWorkspace(),
         marketplaceApi.getGarageOwnerBookings(),
         marketplaceApi.getServiceNetworkMeta(),
+        marketplaceApi.getRepairJobs(),
       ]);
       if (metaRes.status === 'fulfilled' && metaRes.value?.data) setMeta(metaRes.value.data);
       if (bkRes.status === 'fulfilled' && bkRes.value?.data?.bookings) setBookings(bkRes.value.data.bookings);
+      if (jcRes.status === 'fulfilled' && jcRes.value?.data?.jobCards) {
+        const map = {};
+        for (const jc of jcRes.value.data.jobCards) {
+          if (jc.bookingId) map[jc.bookingId] = jc;
+        }
+        setJobCardsByBooking(map);
+      }
       if (wsRes.status === 'fulfilled' && wsRes.value?.data) {
         const ws = wsRes.value.data;
         setWorkspace(ws);
@@ -255,14 +287,49 @@ export default function GarageDashboardPage() {
   };
 
   const handleBookingAction = async (bookingId, payload) => {
+    setBookingSubmitting(true);
     try {
       await marketplaceApi.transitionServiceBooking(bookingId, payload);
       showToast('Booking updated!');
-      setRescheduleTarget({ bookingId: '', date: '', slot: '11:00 AM', note: '' });
+      setRescheduleTarget({ bookingId: '', proposedDate: '', proposedTimeSlot: '03:00 PM', note: '' });
+      setRejectReschedTarget({ bookingId: '', reason: '' });
       loadWorkspace();
     } catch (err) {
       showToast(err.message || 'Unable to update booking.', 'error');
+    } finally {
+      setBookingSubmitting(false);
     }
+  };
+
+  const handleCreateJobCardDirect = async (bk) => {
+    setBookingSubmitting(true);
+    try {
+      const res = await marketplaceApi.createRepairJob({
+        bookingId: bk.id,
+        assignedMechanicId: bk.assignedMechanicId || bk.mechanicId || null,
+      });
+      const created = res?.data?.jobCard;
+      showToast(`Digital job card ${created?.jobCardNumber || ''} created!`);
+      if (created?.id) navigate(`/repair-jobs/${created.id}`);
+      else loadWorkspace();
+    } catch (err) {
+      showToast(err.message || 'Unable to create job card.', 'error');
+    } finally {
+      setBookingSubmitting(false);
+    }
+  };
+
+  const openGarageRescheduleForm = (bk) => {
+    const today = getDhakaTodayDate();
+    const curDate = formatShortDate(bk.scheduledDate || bk.preferredDate);
+    const curSlot = bk.scheduledTimeSlot || bk.preferredTimeSlot || '';
+    const altSlot = BOOKING_TIME_SLOTS.find((s) => s.toLowerCase() !== curSlot.toLowerCase()) || '03:00 PM';
+    setRescheduleTarget({
+      bookingId: bk.id,
+      proposedDate: curDate && curDate >= today ? curDate : today,
+      proposedTimeSlot: altSlot,
+      note: '',
+    });
   };
 
   if (!isLoggedIn || authSource !== 'api' || user?.role !== 'garage_owner') {
@@ -287,6 +354,9 @@ export default function GarageDashboardPage() {
 
   const garage = workspace.garage;
   const activeMechanics = (workspace.team || []).filter((t) => t.status === 'active');
+  const incomingReschedules = bookings.filter(
+    (bk) => bk.status === 'reschedule_requested' && bk.rescheduleInfo?.initiatorRole === 'customer'
+  );
 
   return (
     <div className="bg-[#F3F5F8] min-h-screen py-8">
@@ -304,7 +374,7 @@ export default function GarageDashboardPage() {
                 </h1>
                 {garage && (
                   <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase border ${STATUS_BADGE[garage.verificationStatus] || STATUS_BADGE.draft}`}>
-                    {garage.verificationStatus}
+                    {garage.verificationStatus === 'pending' ? 'Pending Verification' : garage.verificationStatus}
                   </span>
                 )}
               </div>
@@ -346,6 +416,11 @@ export default function GarageDashboardPage() {
             >
               {t.label}
               {t.id === 'bookings' && bookings.length > 0 ? ` (${bookings.length})` : ''}
+              {t.id === 'bookings' && incomingReschedules.length > 0 && (
+                <span className="ml-1.5 px-1.5 py-0.5 rounded-full bg-amber-500 text-white text-[10px]">
+                  {incomingReschedules.length} req
+                </span>
+              )}
             </button>
           ))}
         </div>
@@ -354,14 +429,28 @@ export default function GarageDashboardPage() {
         {tab === 'overview' && (
           <div className="space-y-6">
             {(!garage || garage.verificationStatus !== 'approved') && (
-              <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="text-xs text-amber-900 space-y-1">
+              <div className={`border rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                garage && ['rejected', 'suspended'].includes(garage.verificationStatus)
+                  ? 'bg-rose-50 border-rose-200'
+                  : 'bg-amber-50 border-amber-200'
+              }`}>
+                <div className={`text-xs space-y-1 ${
+                  garage && ['rejected', 'suspended'].includes(garage.verificationStatus)
+                    ? 'text-rose-900'
+                    : 'text-amber-900'
+                }`}>
                   <p className="font-bold">
                     {!garage
                       ? 'Complete your garage registration to unlock bookings and public listing.'
-                      : `Verification status: "${garage.verificationStatus}". Unverified garages remain hidden from public discovery.`}
+                      : garage.verificationStatus === 'pending'
+                        ? 'Verification status: "Pending Verification". Awaiting admin approval — unverified garages remain hidden from public discovery.'
+                        : garage.verificationStatus === 'rejected'
+                          ? 'Verification status: "Rejected". Review the admin note below, update your details, and resubmit.'
+                          : garage.verificationStatus === 'suspended'
+                            ? 'Verification status: "Suspended". Your garage is currently hidden from public discovery.'
+                            : `Verification status: "${garage.verificationStatus}". Unverified garages remain hidden from public discovery.`}
                   </p>
-                  {garage?.verificationNotes && <p>Admin note: {garage.verificationNotes}</p>}
+                  {garage?.verificationNotes && <p><strong>Admin note:</strong> {garage.verificationNotes}</p>}
                 </div>
                 <div className="flex gap-2 shrink-0">
                   <button
@@ -600,27 +689,72 @@ export default function GarageDashboardPage() {
         {/* BOOKINGS */}
         {tab === 'bookings' && (
           <div className="bg-white rounded-3xl p-6 border border-slate-200 space-y-4">
-            <h2 className="font-heading font-bold text-lg text-[#14213D] flex items-center gap-2">
-              <Calendar className="w-5 h-5 text-[#C92A2A]" /> Workshop Service Bookings ({bookings.length})
-            </h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-heading font-bold text-lg text-[#14213D] flex items-center gap-2">
+                <Calendar className="w-5 h-5 text-[#C92A2A]" /> Workshop Service Bookings ({bookings.length})
+              </h2>
+              {incomingReschedules.length > 0 && (
+                <span className="px-3 py-1 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-xs font-bold">
+                  {incomingReschedules.length} Incoming Reschedule Request{incomingReschedules.length > 1 ? 's' : ''}
+                </span>
+              )}
+            </div>
 
-            {rescheduleTarget.bookingId && (
-              <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 space-y-3 text-xs">
-                <p className="font-bold text-amber-900">Propose Alternative Date &amp; Time</p>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                  <input type="date" value={rescheduleTarget.date} onChange={(e) => setRescheduleTarget({ ...rescheduleTarget, date: e.target.value })} className="px-3 py-2 rounded-xl border border-amber-300 bg-white" />
-                  <input value={rescheduleTarget.slot} onChange={(e) => setRescheduleTarget({ ...rescheduleTarget, slot: e.target.value })} placeholder="e.g. 03:00 PM" className="px-3 py-2 rounded-xl border border-amber-300 bg-white" />
-                  <input value={rescheduleTarget.note} onChange={(e) => setRescheduleTarget({ ...rescheduleTarget, note: e.target.value })} placeholder="Reason / note" className="px-3 py-2 rounded-xl border border-amber-300 bg-white" />
-                </div>
-                <div className="flex gap-2">
+            {rescheduleTarget.bookingId && (() => {
+              const targetBooking = bookings.find((b) => b.id === rescheduleTarget.bookingId);
+              if (!targetBooking) return null;
+              return (
+                <RescheduleRequestForm
+                  title="Propose Alternative Date & Time"
+                  booking={targetBooking}
+                  formState={rescheduleTarget}
+                  onChange={setRescheduleTarget}
+                  submitting={bookingSubmitting}
+                  submitLabel="Send Proposal"
+                  onCancel={() => setRescheduleTarget({ bookingId: '', proposedDate: '', proposedTimeSlot: '03:00 PM', note: '' })}
+                  onSubmit={() =>
+                    handleBookingAction(rescheduleTarget.bookingId, {
+                      status: 'reschedule_requested',
+                      proposedDate: rescheduleTarget.proposedDate,
+                      proposedTimeSlot: rescheduleTarget.proposedTimeSlot,
+                      note: rescheduleTarget.note,
+                    })
+                  }
+                />
+              );
+            })()}
+
+            {rejectReschedTarget.bookingId && (
+              <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 space-y-3 text-xs">
+                <p className="font-bold text-rose-900">Reject Reschedule Request &amp; Retain Original Schedule</p>
+                <input
+                  type="text"
+                  maxLength={250}
+                  value={rejectReschedTarget.reason}
+                  onChange={(e) => setRejectReschedTarget({ ...rejectReschedTarget, reason: e.target.value })}
+                  placeholder="Optional reason (e.g. Requested bay/mechanic already booked)"
+                  className="w-full px-3 py-2 rounded-xl border border-rose-300 bg-white"
+                />
+                <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
-                    onClick={() => handleBookingAction(rescheduleTarget.bookingId, { status: 'reschedule_requested', proposedDate: rescheduleTarget.date, proposedTimeSlot: rescheduleTarget.slot, note: rescheduleTarget.note })}
-                    className="px-3 py-1.5 rounded-lg bg-[#14213D] text-white font-bold"
+                    disabled={bookingSubmitting}
+                    onClick={() =>
+                      handleBookingAction(rejectReschedTarget.bookingId, {
+                        status: 'rejected',
+                        keepOriginalSchedule: true,
+                        note: rejectReschedTarget.reason || 'Requested slot unavailable; original schedule kept.',
+                      })
+                    }
+                    className="px-3.5 py-1.5 rounded-lg bg-rose-600 text-white font-bold"
                   >
-                    Send Proposal
+                    Confirm Reject Reschedule
                   </button>
-                  <button type="button" onClick={() => setRescheduleTarget({ bookingId: '', date: '', slot: '11:00 AM', note: '' })} className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white font-bold">
+                  <button
+                    type="button"
+                    onClick={() => setRejectReschedTarget({ bookingId: '', reason: '' })}
+                    className="px-3.5 py-1.5 rounded-lg border border-slate-300 bg-white font-bold"
+                  >
                     Cancel
                   </button>
                 </div>
@@ -649,11 +783,13 @@ export default function GarageDashboardPage() {
                     <div className="text-right space-y-1">
                       <p className="font-bold text-[#14213D]">
                         <Clock className="w-3.5 h-3.5 inline mr-1 text-[#C92A2A]" />
-                        {String(bk.scheduledDate || bk.preferredDate).slice(0, 10)} ({bk.scheduledTimeSlot || bk.preferredTimeSlot})
+                        {formatShortDate(bk.scheduledDate || bk.preferredDate)} ({bk.scheduledTimeSlot || bk.preferredTimeSlot})
                       </p>
                       {bk.assignedMechanicName && <p className="text-emerald-700 font-semibold">Assigned: {bk.assignedMechanicName}</p>}
                     </div>
                   </div>
+
+                  <RescheduleStatusBanner booking={bk} viewerRole="garage_owner" />
 
                   <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
                     {activeMechanics.length > 0 && !['completed', 'cancelled', 'rejected'].includes(bk.status) && (
@@ -669,22 +805,76 @@ export default function GarageDashboardPage() {
 
                     {bk.status === 'pending' && (
                       <>
-                        <button type="button" onClick={() => handleBookingAction(bk.id, { status: 'accepted' })} className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-bold">Accept</button>
-                        <button type="button" onClick={() => handleBookingAction(bk.id, { status: 'confirmed' })} className="px-3 py-1.5 rounded-lg bg-[#14213D] text-white font-bold">Confirm Slot</button>
-                        <button type="button" onClick={() => setRescheduleTarget({ bookingId: bk.id, date: String(bk.preferredDate).slice(0, 10), slot: '03:00 PM', note: '' })} className="px-3 py-1.5 rounded-lg bg-amber-500 text-white font-bold">Propose New Time</button>
-                        <button type="button" onClick={() => handleBookingAction(bk.id, { status: 'rejected', reason: 'Workshop bay unavailable' })} className="px-3 py-1.5 rounded-lg bg-rose-600 text-white font-bold">Reject</button>
+                        <button type="button" disabled={bookingSubmitting} onClick={() => handleBookingAction(bk.id, { status: 'accepted' })} className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-bold">Accept</button>
+                        <button type="button" disabled={bookingSubmitting} onClick={() => handleBookingAction(bk.id, { status: 'confirmed' })} className="px-3 py-1.5 rounded-lg bg-[#14213D] text-white font-bold">Confirm Slot</button>
+                        <button type="button" onClick={() => openGarageRescheduleForm(bk)} className="px-3 py-1.5 rounded-lg bg-amber-500 text-white font-bold">Propose New Time</button>
+                        <button type="button" disabled={bookingSubmitting} onClick={() => handleBookingAction(bk.id, { status: 'rejected', reason: 'Workshop bay unavailable' })} className="px-3 py-1.5 rounded-lg bg-rose-600 text-white font-bold">Reject</button>
                       </>
                     )}
+                    {bk.status === 'reschedule_requested' && bk.rescheduleInfo?.initiatorRole === 'customer' && (
+                      <>
+                        <button
+                          type="button"
+                          disabled={bookingSubmitting}
+                          onClick={() => handleBookingAction(bk.id, { status: 'confirmed', note: 'Garage approved requested reschedule.' })}
+                          className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-bold"
+                        >
+                          Accept Reschedule
+                        </button>
+                        <button
+                          type="button"
+                          disabled={bookingSubmitting}
+                          onClick={() => setRejectReschedTarget({ bookingId: bk.id, reason: '' })}
+                          className="px-3 py-1.5 rounded-lg bg-rose-600 text-white font-bold"
+                        >
+                          Reject Reschedule
+                        </button>
+                      </>
+                    )}
+                    {bk.status === 'reschedule_requested' && bk.rescheduleInfo?.initiatorRole !== 'customer' && (
+                      <span className="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 font-semibold text-[11px]">
+                        Awaiting Customer Confirmation
+                      </span>
+                    )}
                     {bk.status === 'accepted' && (
-                      <button type="button" onClick={() => handleBookingAction(bk.id, { status: 'confirmed' })} className="px-3 py-1.5 rounded-lg bg-[#14213D] text-white font-bold">Confirm Appointment</button>
+                      <>
+                        <button type="button" disabled={bookingSubmitting} onClick={() => handleBookingAction(bk.id, { status: 'confirmed' })} className="px-3 py-1.5 rounded-lg bg-[#14213D] text-white font-bold">Confirm Appointment</button>
+                        <button type="button" onClick={() => openGarageRescheduleForm(bk)} className="px-3 py-1.5 rounded-lg bg-amber-500 text-white font-bold">Propose New Time</button>
+                      </>
                     )}
                     {bk.status === 'confirmed' && (
-                      <button type="button" onClick={() => handleBookingAction(bk.id, { status: 'in_progress' })} className="px-3 py-1.5 rounded-lg bg-sky-600 text-white font-bold">Start Service</button>
+                      <>
+                        <button type="button" disabled={bookingSubmitting} onClick={() => handleBookingAction(bk.id, { status: 'in_progress' })} className="px-3 py-1.5 rounded-lg bg-sky-600 text-white font-bold">Start Service</button>
+                        <button type="button" onClick={() => openGarageRescheduleForm(bk)} className="px-3 py-1.5 rounded-lg bg-amber-500 text-white font-bold">Propose New Time</button>
+                      </>
                     )}
                     {bk.status === 'in_progress' && (
-                      <button type="button" onClick={() => handleBookingAction(bk.id, { status: 'completed' })} className="px-3 py-1.5 rounded-lg bg-emerald-700 text-white font-bold">Mark Completed</button>
+                      <button type="button" disabled={bookingSubmitting} onClick={() => handleBookingAction(bk.id, { status: 'completed' })} className="px-3 py-1.5 rounded-lg bg-emerald-700 text-white font-bold">Mark Completed</button>
+                    )}
+                    {['accepted', 'confirmed', 'in_progress', 'completed'].includes(bk.status) && (
+                      jobCardsByBooking[bk.id] ? (
+                        <Link
+                          to={`/repair-jobs/${jobCardsByBooking[bk.id].id}`}
+                          className="px-3 py-1.5 rounded-lg bg-[#14213D] hover:bg-[#252D3A] text-[#C5A46D] font-bold inline-flex items-center gap-1"
+                        >
+                          <Wrench className="w-3.5 h-3.5" />
+                          <span>Open Job Card ({jobCardsByBooking[bk.id].jobCardNumber})</span>
+                        </Link>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={bookingSubmitting}
+                          onClick={() => handleCreateJobCardDirect(bk)}
+                          className="px-3 py-1.5 rounded-lg bg-[#C92A2A] hover:bg-[#A91F1F] text-white font-bold inline-flex items-center gap-1"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>Create Job Card</span>
+                        </button>
+                      )
                     )}
                   </div>
+
+                  <BookingHistoryAccordion booking={bk} />
                 </div>
               ))
             )}

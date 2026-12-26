@@ -9,11 +9,23 @@ import { createNotification } from './notification.service.js';
 
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
+function isDemoMechanicRow(row) {
+  const id = String(row.id || '');
+  const headline = String(row.headline || '');
+  const bio = String(row.bio || '');
+  return (
+    id.startsWith('demo-bd-') ||
+    /\[DEMO\]|DEMO\/SAMPLE/i.test(headline) ||
+    /DEMO\/SAMPLE/i.test(bio)
+  );
+}
+
 function mapPublicMechanic(row, userGeo = null) {
   const lat = row.latitude !== null && row.latitude !== undefined ? Number(row.latitude) : null;
   const lng = row.longitude !== null && row.longitude !== undefined ? Number(row.longitude) : null;
   const distanceKm = userGeo && lat !== null && lng !== null ? haversineKm(userGeo.lat, userGeo.lng, lat, lng) : null;
   const reviewsCount = Number(row.reviews_count || 0);
+  const isDemo = isDemoMechanicRow(row);
 
   return {
     id: row.id,
@@ -36,6 +48,7 @@ function mapPublicMechanic(row, userGeo = null) {
     isAvailable: Boolean(row.is_available),
     verificationStatus: row.verification_status,
     isVerified: row.verification_status === 'approved',
+    isDemo,
     rating: reviewsCount > 0 ? Number(row.rating) : 0,
     reviewsCount,
     activeGarageCount: row.active_garage_count !== undefined ? Number(row.active_garage_count) : undefined,
@@ -147,6 +160,7 @@ export async function discoverMechanics({
   const mechIds = rows.map((r) => r.id);
   const skillsMap = new Map();
   const availMap = new Map();
+  const garageMap = new Map();
 
   if (mechIds.length > 0) {
     const ph = mechIds.map(() => '?').join(',');
@@ -170,20 +184,45 @@ export async function discoverMechanics({
       if (!availMap.has(a.mechanic_id)) availMap.set(a.mechanic_id, []);
       availMap.get(a.mechanic_id).push(mapAvailability(a));
     }
+
+    const [garRows] = await pool.query(
+      `SELECT gmm.mechanic_id, g.id AS garage_id, g.name AS garage_name, g.city AS garage_city,
+              g.area AS garage_area, gmm.role_title
+       FROM garage_mechanic_memberships gmm
+       INNER JOIN garages g ON g.id = gmm.garage_id
+       WHERE gmm.mechanic_id IN (${ph}) AND gmm.status = 'active' AND g.verification_status = 'approved'
+       ORDER BY gmm.created_at ASC`,
+      mechIds
+    );
+    for (const gr of garRows) {
+      if (!garageMap.has(gr.mechanic_id)) garageMap.set(gr.mechanic_id, []);
+      garageMap.get(gr.mechanic_id).push({
+        id: gr.garage_id,
+        name: gr.garage_name,
+        city: gr.garage_city,
+        area: gr.garage_area,
+        roleTitle: gr.role_title,
+      });
+    }
   }
 
-  const mapped = rows.map((r) => ({
-    ...mapPublicMechanic(r, userGeo),
-    skills: skillsMap.get(r.id) || [],
-    availability: availMap.get(r.id) || [],
-  }));
+  const mapped = rows.map((r) => {
+    const affiliatedGarages = garageMap.get(r.id) || [];
+    return {
+      ...mapPublicMechanic(r, userGeo),
+      skills: skillsMap.get(r.id) || [],
+      availability: availMap.get(r.id) || [],
+      affiliatedGarages,
+      associatedGarage: affiliatedGarages[0] || null,
+    };
+  });
 
   if (sort === 'distance' && hasGeo) {
     mapped.sort((a, b) => (a.distanceKm ?? 99999) - (b.distanceKm ?? 99999));
   } else if (sort === 'experience') {
     mapped.sort((a, b) => b.experienceYears - a.experienceYears);
   } else {
-    mapped.sort((a, b) => b.reviewsCount - a.reviewsCount || b.rating - a.rating || b.experienceYears - a.experienceYears);
+    mapped.sort((a, b) => b.reviewsCount - a.reviewsCount || (b.rating ?? 0) - (a.rating ?? 0) || b.experienceYears - a.experienceYears);
   }
 
   return mapped;

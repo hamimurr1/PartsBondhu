@@ -23,14 +23,31 @@ export async function runMigrations() {
     );
     await adminConn.query(`USE \`${env.db.database}\`;`);
 
+    await adminConn.query(`
+      CREATE TABLE IF NOT EXISTS schema_migrations (
+        filename VARCHAR(191) PRIMARY KEY,
+        applied_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+    `);
+
+    const [appliedRows] = await adminConn.query('SELECT filename FROM schema_migrations');
+    const appliedSet = new Set(appliedRows.map((r) => r.filename));
+
     const migrationsDir = path.join(__dirname, 'migrations');
     const files = (await fs.readdir(migrationsDir))
       .filter((f) => f.endsWith('.sql'))
       .sort();
 
     for (const file of files) {
+      if (appliedSet.has(file)) {
+        continue;
+      }
       const sql = await fs.readFile(path.join(migrationsDir, file), 'utf8');
       await adminConn.query(sql);
+      await adminConn.query(
+        'INSERT IGNORE INTO schema_migrations (filename) VALUES (?)',
+        [file]
+      );
       console.log(`[migrate] Applied migration: ${file}`);
     }
   } finally {

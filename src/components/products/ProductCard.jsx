@@ -11,6 +11,8 @@ export default function ProductCard({ product }) {
 
   const wishlisted = isWishlisted(product.id);
   const isUsed = product.condition === 'used';
+  const outOfStock = !product.inStock || Number(product.stockCount ?? 0) <= 0;
+  const isLowStock = !outOfStock && Number(product.stockCount ?? 0) <= Number(product.lowStockThreshold ?? 5);
 
   return (
     <motion.div
@@ -86,10 +88,19 @@ export default function ProductCard({ product }) {
           </Link>
 
           {/* Vehicle Compatibility Information */}
-          <div className="flex items-center gap-1.5 text-xs text-[#5A667A] pt-1">
+          <div className="flex items-center justify-between gap-2 text-xs text-[#5A667A] pt-1">
             <span className="text-[11px] font-medium text-[#182235] truncate" title={product.model}>
               Fits: <span className="font-semibold">{product.model}</span>
             </span>
+            {outOfStock ? (
+              <span className="px-2 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 text-[10px] font-bold shrink-0">
+                {language === 'bn' ? 'স্টক শেষ' : 'Out of Stock'}
+              </span>
+            ) : isLowStock ? (
+              <span className="px-2 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 text-[10px] font-bold shrink-0">
+                {product.stockCount} left
+              </span>
+            ) : null}
           </div>
         </div>
 
@@ -129,12 +140,17 @@ export default function ProductCard({ product }) {
             </Link>
 
             <button
-              onClick={() => addToCart(product, 1)}
-              className="h-8 px-3 rounded-lg bg-[#C92A2A] hover:bg-[#A91F1F] text-white text-xs font-semibold transition-all duration-200 flex items-center gap-1.5 shadow-sm active:scale-95 border border-[#C92A2A]/40"
-              title="Add to Shopping Cart"
+              onClick={() => !outOfStock && addToCart(product, 1)}
+              disabled={outOfStock}
+              className={`h-8 px-3 rounded-lg text-xs font-semibold transition-all duration-200 flex items-center gap-1.5 shadow-sm border ${
+                outOfStock
+                  ? 'bg-slate-200 text-slate-500 border-slate-300 cursor-not-allowed'
+                  : 'bg-[#C92A2A] hover:bg-[#A91F1F] text-white active:scale-95 border-[#C92A2A]/40'
+              }`}
+              title={outOfStock ? 'Out of Stock' : 'Add to Shopping Cart'}
             >
               <ShoppingBag className="w-3.5 h-3.5" />
-              <span>Add</span>
+              <span>{outOfStock ? 'Sold Out' : 'Add'}</span>
             </button>
           </div>
         </div>

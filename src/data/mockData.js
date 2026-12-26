@@ -67,10 +67,11 @@ export const BRANDS_BY_MACHINE = {
     { id: 'hero', name: 'Hero', origin: 'India', popularModels: ['Splendor Plus', 'Thriller 160R', 'Glamour', 'Hunk'] }
   ],
   cars: [
-    { id: 'toyota', name: 'Toyota', origin: 'Japan', popularModels: ['Axio', 'Allion', 'Premio', 'Probox', 'Corolla Cross', 'HiAce'] },
-    { id: 'honda_car', name: 'Honda', origin: 'Japan', popularModels: ['Civic', 'Vezel', 'Grace Hybrid', 'CR-V', 'Fit'] },
+    { id: 'toyota', name: 'Toyota', origin: 'Japan', popularModels: ['Axio', 'Corolla', 'Premio', 'Allion', 'Hiace'] },
+    { id: 'honda', name: 'Honda', origin: 'Japan', popularModels: ['Civic', 'Vezel', 'Grace', 'CR-V', 'Fit'] },
     { id: 'nissan', name: 'Nissan', origin: 'Japan', popularModels: ['X-Trail', 'Bluebird Sylphy', 'Sunny', 'Juke'] },
-    { id: 'mitsubishi', name: 'Mitsubishi', origin: 'Japan', popularModels: ['Pajero Sport', 'Outlander', 'Lancer', 'Attrage'] },
+    { id: 'suzuki', name: 'Suzuki', origin: 'Japan', popularModels: ['Swift', 'WagonR', 'Baleno'] },
+    { id: 'mitsubishi', name: 'Mitsubishi', origin: 'Japan', popularModels: ['Lancer', 'Pajero Sport', 'Outlander', 'Attrage'] },
     { id: 'hyundai', name: 'Hyundai', origin: 'South Korea', popularModels: ['Tucson', 'Creta', 'Santa Fe', 'Elantra'] }
   ],
   tractors: [
@@ -97,15 +98,16 @@ export const BRANDS_BY_MACHINE = {
 };
 
 export const SUBSYSTEMS = [
-  { id: 'engine', name: 'Engine & Internal Components', icon: 'Cpu', count: 4320 },
-  { id: 'braking', name: 'Braking System', icon: 'Disc', count: 2890 },
-  { id: 'transmission', name: 'Clutch, Gearbox & Transmission', icon: 'Cog', count: 3410 },
-  { id: 'electrical', name: 'Electrical, Lighting & Ignition', icon: 'Zap', count: 3950 },
-  { id: 'suspension', name: 'Suspension & Steering', icon: 'Compass', count: 2140 },
-  { id: 'fuel_air', name: 'Fuel Delivery & Air Intake', icon: 'Wind', count: 1820 },
-  { id: 'body_chassis', name: 'Body Panels, Frame & Mirrors', icon: 'Shield', count: 5120 },
-  { id: 'cooling', name: 'Cooling & Radiator Systems', icon: 'Thermometer', count: 1240 },
-  { id: 'exhaust', name: 'Exhaust & Silencer', icon: 'Flame', count: 960 }
+  { id: 'engine', name: 'Engine Parts', nameBn: 'ইঞ্জিন পার্টস', icon: 'Cpu', count: 4320 },
+  { id: 'braking', name: 'Brake System', nameBn: 'ব্রেক সিস্টেম', icon: 'Disc', count: 2890 },
+  { id: 'suspension', name: 'Suspension & Steering', nameBn: 'সাসপেনশন ও স্টিয়ারিং', icon: 'Compass', count: 2140 },
+  { id: 'electrical', name: 'Electrical & Electronics', nameBn: 'ইলেকট্রিক্যাল ও ইলেকট্রনিক্স', icon: 'Zap', count: 3950 },
+  { id: 'filters_lubricants', name: 'Filters & Lubricants', nameBn: 'ফিল্টার ও লুব্রিক্যান্টস', icon: 'Wind', count: 2650 },
+  { id: 'cooling', name: 'Cooling System', nameBn: 'কুলিং সিস্টেম', icon: 'Thermometer', count: 1240 },
+  { id: 'transmission', name: 'Transmission & Clutch', nameBn: 'ট্রান্সমিশন ও ক্লাচ', icon: 'Cog', count: 3410 },
+  { id: 'body_chassis', name: 'Body & Exterior', nameBn: 'বডি ও এক্সটেরিয়র', icon: 'Shield', count: 5120 },
+  { id: 'interior', name: 'Interior Accessories', nameBn: 'ইন্টেরিয়র অ্যাক্সেসরিজ', icon: 'Layers', count: 1480 },
+  { id: 'tyres_wheels', name: 'Tyres & Wheels', nameBn: 'টায়ার ও হুইল', icon: 'CircleDot', count: 1920 }
 ];
 
 export const SHOPS = [

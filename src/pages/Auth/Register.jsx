@@ -290,11 +290,12 @@ export default function RegisterPage() {
           {(selectedRole === 'merchant' || selectedRole === 'garage_owner') && (
             <div>
               <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
-                {selectedRole === 'garage_owner' ? 'Garage / Workshop Name (Optional Draft)' : 'Shop / Enterprise Name *'}
+                {selectedRole === 'garage_owner' ? 'Garage / Workshop Name *' : 'Shop / Enterprise Name *'}
               </label>
               <input
                 type="text"
-                required={selectedRole === 'merchant'}
+                required
+                autoComplete="organization"
                 value={shopName}
                 onChange={(e) => setShopName(e.target.value)}
                 placeholder={selectedRole === 'garage_owner' ? 'e.g. Apex Auto Care & Diagnostics' : 'e.g. Bangshal Auto Hub & Spares'}
@@ -327,13 +328,15 @@ export default function RegisterPage() {
                 onChange={(e) => setLocation(e.target.value)}
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-brand-orange"
               >
-                <option value="Dhaka">Dhaka (Bangshal / Dholairkhal / Mirpur)</option>
-                <option value="Chattogram">Chattogram (Kadamtali / Agrabad)</option>
+                <option value="Dhaka">Dhaka (Bangshal / Dholairkhal / Mirpur / Gulistan)</option>
                 <option value="Gazipur">Gazipur Industrial Hub</option>
+                <option value="Narayanganj">Narayanganj (Chashara)</option>
                 <option value="Narsingdi">Narsingdi</option>
-                <option value="Bogura">Bogura</option>
+                <option value="Cumilla">Cumilla (Kandirpar)</option>
+                <option value="Chattogram">Chattogram (Kadamtali / Agrabad)</option>
                 <option value="Sylhet">Sylhet</option>
                 <option value="Rajshahi">Rajshahi</option>
+                <option value="Bogura">Bogura</option>
               </select>
             </div>
 
@@ -344,6 +347,8 @@ export default function RegisterPage() {
               <div className="relative">
                 <input
                   type="text"
+                  name="streetAddress"
+                  autoComplete="street-address"
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
                   placeholder="House, Road, Workshop / Area"
@@ -398,7 +403,7 @@ export default function RegisterPage() {
           </div>
 
           <div className="text-[11px] text-slate-500 leading-normal">
-            By creating an account, you agree to PartsBondhu's Terms of Service. Merchant and Individual Seller accounts undergo verification before live publishing.
+            By creating an account, you agree to PartsBondhu's Terms of Service. Merchant, Individual Seller, Garage, and Mechanic accounts undergo admin verification (status: Pending Verification) before appearing in public listings.
           </div>
 
           <button

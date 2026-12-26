@@ -2,8 +2,8 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ShieldAlert, LayoutDashboard, Users, ShoppingBag, Package, CreditCard,
-  Truck, Activity, Database, Settings, Search, Menu, X, Bell, RefreshCw,
-  Download, CheckCircle, AlertTriangle, Lock, Server, HardDrive, RotateCcw,
+  Truck, Activity, Database, Settings, Search, Menu, X, RefreshCw,
+  Building2, Wrench, Store, Calendar, Layers, Lock,
 } from 'lucide-react';
 import {
   AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid,
@@ -15,17 +15,37 @@ import { marketplaceApi } from '../../services/marketplaceApi';
 import { API_BASE_URL, getStoredToken } from '../../services/apiClient';
 import ProviderModerationPanel from '../../components/admin/ProviderModerationPanel';
 import RepairOversightPanel from '../../components/repairs/RepairOversightPanel';
+import DbFilterToolbar from '../../components/superAdmin/DbFilterToolbar';
+import AuditHistoryFeed from '../../components/superAdmin/AuditHistoryFeed';
+import { RecordDetailModal, RecordEditModal } from '../../components/superAdmin/RecordModalPanels';
+import {
+  AllRecordsFeed,
+  ProductRecordCards,
+  GarageRecordCards,
+  MechanicRecordCards,
+  UserRecordCards,
+  MerchantRecordCards,
+  BookingAndOrderCards,
+} from '../../components/superAdmin/DbRecordCards';
 
-const NAV_ITEMS = [
-  { id: 'overview', label: 'Platform Overview', icon: LayoutDashboard },
-  { id: 'users', label: 'Global Users', icon: Users },
-  { id: 'providers', label: 'Garages & Mechanics', icon: Truck },
+const DB_MANAGEMENT_TABS = [
+  { id: 'all', label: 'All Records', icon: Layers },
+  { id: 'products', label: 'Products', icon: Package },
+  { id: 'garages', label: 'Garages', icon: Building2 },
+  { id: 'mechanics', label: 'Mechanics', icon: Wrench },
+  { id: 'users', label: 'Users', icon: Users },
+  { id: 'merchants', label: 'Merchants', icon: Store },
+  { id: 'bookings', label: 'Bookings', icon: Calendar },
+  { id: 'orders', label: 'Orders', icon: ShoppingBag },
+  { id: 'audit', label: 'Audit History', icon: Lock },
+];
+
+const OPS_TABS = [
+  { id: 'overview', label: 'Analytics Summary', icon: LayoutDashboard },
+  { id: 'providers', label: 'Verification Queue', icon: Truck },
   { id: 'repairs', label: 'Repairs & Invoices', icon: Settings },
-  { id: 'orders', label: 'Orders & CSV', icon: ShoppingBag },
-  { id: 'products', label: 'Products & Inventory', icon: Package },
-  { id: 'payments', label: 'Financials & Payments', icon: CreditCard },
+  { id: 'payments', label: 'Payments & Escrow', icon: CreditCard },
   { id: 'delivery', label: 'Delivery & Couriers', icon: Truck },
-  { id: 'audit', label: 'Security & Audit Logs', icon: Activity },
   { id: 'database', label: 'DB Health & Backups', icon: Database },
   { id: 'settings', label: 'System Settings', icon: Settings },
 ];
@@ -35,37 +55,94 @@ export default function SuperAdminDashboard() {
   const { formatPrice } = useMarketplace();
   const isAuthorizedSuperAdmin = Boolean(isAuthenticated && authSource === 'api' && user?.role === 'super_admin');
 
-  const [activeTab, setActiveTab] = useState('overview');
+  const [activeTab, setActiveTab] = useState('all');
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [loading, setLoading] = useState(false);
 
-  // Date & Global Filters
+  // Global search & date filters
+  const [globalSearch, setGlobalSearch] = useState('');
   const [dateRange, setDateRange] = useState('all');
   const [customStart, setCustomStart] = useState('');
   const [customEnd, setCustomEnd] = useState('');
-  const [globalSearch, setGlobalSearch] = useState('');
 
-  // Data States
+  // Metadata + Datasets
+  const [dbMeta, setDbMeta] = useState({ categories: [], brands: [], merchants: [], garages: [], admins: [], serviceCategories: [] });
+  const [allRecordsData, setAllRecordsData] = useState({ items: [], counts: {} });
   const [overview, setOverview] = useState(null);
+
+  // Products filters & data
+  const [productsData, setProductsData] = useState({ items: [], movements: [], pagination: { page: 1, totalPages: 1, total: 0 } });
+  const [prodFilters, setProdFilters] = useState({
+    category: '',
+    brand: '',
+    merchantId: '',
+    minPrice: '',
+    maxPrice: '',
+    stockFilter: '',
+    approvalStatus: '',
+    sortBy: 'updated_at',
+    sortDir: 'desc',
+  });
+  const [prodPage, setProdPage] = useState(1);
+
+  // Garages filters & data
+  const [garagesData, setGaragesData] = useState({ items: [], pagination: { page: 1, totalPages: 1, total: 0 } });
+  const [garFilters, setGarFilters] = useState({
+    location: '',
+    verificationStatus: '',
+    activeFilter: '',
+    serviceCategory: '',
+    sortBy: 'updated_at',
+    sortDir: 'desc',
+  });
+  const [garPage, setGarPage] = useState(1);
+
+  // Mechanics filters & data
+  const [mechanicsData, setMechanicsData] = useState({ items: [], pagination: { page: 1, totalPages: 1, total: 0 } });
+  const [mechFilters, setMechFilters] = useState({
+    location: '',
+    garageId: '',
+    skill: '',
+    minExperience: '',
+    availability: '',
+    verificationStatus: '',
+    sortBy: 'updated_at',
+    sortDir: 'desc',
+  });
+  const [mechPage, setMechPage] = useState(1);
+
+  // Users, Merchants, Bookings, Orders
   const [usersData, setUsersData] = useState({ items: [], pagination: { page: 1, totalPages: 1, total: 0 } });
   const [userPage, setUserPage] = useState(1);
   const [userRoleFilter, setUserRoleFilter] = useState('');
   const [userStatusFilter, setUserStatusFilter] = useState('');
-  const [selectedUserDetail, setSelectedUserDetail] = useState(null);
+
+  const [merchantsData, setMerchantsData] = useState({ items: [], pagination: { page: 1, totalPages: 1, total: 0 } });
+  const [merchantPage, setMerchantPage] = useState(1);
+  const [merchantStatusFilter, setMerchantStatusFilter] = useState('');
+
+  const [bookingsList, setBookingsList] = useState([]);
+  const [bookingStatusFilter, setBookingStatusFilter] = useState('');
 
   const [ordersData, setOrdersData] = useState({ items: [], pagination: { page: 1, totalPages: 1, total: 0 } });
   const [orderPage, setOrderPage] = useState(1);
   const [orderStatusFilter, setOrderStatusFilter] = useState('');
-  const [selectedOrderDetail, setSelectedOrderDetail] = useState(null);
 
-  const [productsData, setProductsData] = useState({ items: [], movements: [], pagination: { page: 1, totalPages: 1, total: 0 } });
-  const [stockFilter, setStockFilter] = useState('');
+  // Audit History
+  const [auditData, setAuditData] = useState({ items: [], pagination: { page: 1, totalPages: 1, total: 0 } });
+  const [auditFilters, setAuditFilters] = useState({
+    actorUserId: '',
+    entityType: '',
+    action: '',
+    recordId: '',
+    securityOnly: false,
+    sortDir: 'desc',
+  });
+  const [auditPage, setAuditPage] = useState(1);
 
+  // Secondary Ops tabs state
   const [paymentsData, setPaymentsData] = useState({ items: [], summary: [], pagination: { page: 1, totalPages: 1, total: 0 } });
   const [shipmentsData, setShipmentsData] = useState({ items: [], couriers: [], shippingRules: null, pagination: { page: 1, totalPages: 1, total: 0 } });
-  const [auditData, setAuditData] = useState({ items: [], pagination: { page: 1, totalPages: 1, total: 0 } });
-  const [securityOnlyLogs, setSecurityOnlyLogs] = useState(false);
-
   const [dbHealth, setDbHealth] = useState(null);
   const [dbTables, setDbTables] = useState([]);
   const [dbBackups, setDbBackups] = useState([]);
@@ -79,7 +156,11 @@ export default function SuperAdminDashboard() {
     allowSellerRegistration: true,
   });
 
-  // Confirmation dialogs
+  // Details & Edit Modals
+  const [detailState, setDetailState] = useState(null);
+  const [editState, setEditState] = useState(null);
+  const [selectedUserDetail, setSelectedUserDetail] = useState(null);
+  const [selectedOrderDetail, setSelectedOrderDetail] = useState(null);
   const [suspendTarget, setSuspendTarget] = useState(null);
   const [suspendReason, setSuspendReason] = useState('');
   const [restoreTarget, setRestoreTarget] = useState(null);
@@ -97,36 +178,111 @@ export default function SuperAdminDashboard() {
         endDate: dateRange === 'custom' ? customEnd : undefined,
       };
 
-      const [ov, us, ords, prd, pay, shp, aud, dbh, dbt, dbb, sys] = await Promise.allSettled([
+      const [
+        metaRes,
+        allRes,
+        prdRes,
+        garRes,
+        mechRes,
+        usrRes,
+        merchRes,
+        bkRes,
+        ordRes,
+        audRes,
+        ovRes,
+        payRes,
+        shpRes,
+        dbhRes,
+        dbtRes,
+        dbbRes,
+        sysRes,
+      ] = await Promise.allSettled([
+        marketplaceApi.getSuperAdminDbMeta(),
+        marketplaceApi.getSuperAdminAllRecords({ search: globalSearch, limit: 8 }),
+        marketplaceApi.getSuperAdminProducts({
+          page: prodPage,
+          limit: 12,
+          search: globalSearch,
+          ...prodFilters,
+          ...dateParams,
+        }),
+        marketplaceApi.getSuperAdminGarages({
+          page: garPage,
+          limit: 12,
+          search: globalSearch,
+          ...garFilters,
+          ...dateParams,
+        }),
+        marketplaceApi.getSuperAdminMechanics({
+          page: mechPage,
+          limit: 12,
+          search: globalSearch,
+          ...mechFilters,
+          ...dateParams,
+        }),
+        marketplaceApi.getSuperAdminUsers({
+          page: userPage,
+          limit: 14,
+          search: globalSearch,
+          role: userRoleFilter,
+          status: userStatusFilter,
+        }),
+        marketplaceApi.getSuperAdminMerchants({
+          page: merchantPage,
+          limit: 12,
+          search: globalSearch,
+          approvalStatus: merchantStatusFilter,
+        }),
+        marketplaceApi.getSuperAdminServiceBookings({
+          search: globalSearch,
+          status: bookingStatusFilter,
+          limit: 50,
+        }),
+        marketplaceApi.getSuperAdminOrders({
+          page: orderPage,
+          limit: 14,
+          search: globalSearch,
+          status: orderStatusFilter,
+          ...dateParams,
+        }),
+        marketplaceApi.getSuperAdminAuditLogs({
+          page: auditPage,
+          limit: 20,
+          search: globalSearch,
+          ...auditFilters,
+          ...dateParams,
+        }),
         marketplaceApi.getSuperAdminOverview(dateParams),
-        marketplaceApi.getSuperAdminUsers({ page: userPage, limit: 15, search: globalSearch, role: userRoleFilter, status: userStatusFilter }),
-        marketplaceApi.getSuperAdminOrders({ page: orderPage, limit: 15, search: globalSearch, status: orderStatusFilter, ...dateParams }),
-        marketplaceApi.getSuperAdminProducts({ page: 1, limit: 25, search: globalSearch, stockFilter }),
         marketplaceApi.getSuperAdminPayments({ page: 1, limit: 25 }),
         marketplaceApi.getSuperAdminShipments({ page: 1, limit: 25 }),
-        marketplaceApi.getSuperAdminAuditLogs({ page: 1, limit: 30, search: globalSearch, securityOnly: securityOnlyLogs }),
         marketplaceApi.getSuperAdminDbHealth(),
         marketplaceApi.getSuperAdminDbTables(),
         marketplaceApi.getSuperAdminDbBackups(),
         marketplaceApi.getSuperAdminSettings(),
       ]);
 
-      if (ov.status === 'fulfilled' && ov.value?.data) setOverview(ov.value.data);
-      if (us.status === 'fulfilled' && us.value?.data) setUsersData(us.value.data);
-      if (ords.status === 'fulfilled' && ords.value?.data) setOrdersData(ords.value.data);
-      if (prd.status === 'fulfilled' && prd.value?.data) setProductsData(prd.value.data);
-      if (pay.status === 'fulfilled' && pay.value?.data) setPaymentsData(pay.value.data);
-      if (shp.status === 'fulfilled' && shp.value?.data) setShipmentsData(shp.value.data);
-      if (aud.status === 'fulfilled' && aud.value?.data) setAuditData(aud.value.data);
-      if (dbh.status === 'fulfilled' && dbh.value?.data) setDbHealth(dbh.value.data);
-      if (dbt.status === 'fulfilled' && dbt.value?.data?.tables) setDbTables(dbt.value.data.tables);
-      if (dbb.status === 'fulfilled' && dbb.value?.data?.backups) setDbBackups(dbb.value.data.backups);
-      if (sys.status === 'fulfilled' && sys.value?.data) {
-        setSystemConfig(sys.value.data);
-        if (sys.value.data.settings) setSettingsForm(sys.value.data.settings);
+      if (metaRes.status === 'fulfilled' && metaRes.value?.data) setDbMeta(metaRes.value.data);
+      if (allRes.status === 'fulfilled' && allRes.value?.data) setAllRecordsData(allRes.value.data);
+      if (prdRes.status === 'fulfilled' && prdRes.value?.data) setProductsData(prdRes.value.data);
+      if (garRes.status === 'fulfilled' && garRes.value?.data) setGaragesData(garRes.value.data);
+      if (mechRes.status === 'fulfilled' && mechRes.value?.data) setMechanicsData(mechRes.value.data);
+      if (usrRes.status === 'fulfilled' && usrRes.value?.data) setUsersData(usrRes.value.data);
+      if (merchRes.status === 'fulfilled' && merchRes.value?.data) setMerchantsData(merchRes.value.data);
+      if (bkRes.status === 'fulfilled' && bkRes.value?.data?.bookings) setBookingsList(bkRes.value.data.bookings);
+      if (ordRes.status === 'fulfilled' && ordRes.value?.data) setOrdersData(ordRes.value.data);
+      if (audRes.status === 'fulfilled' && audRes.value?.data) setAuditData(audRes.value.data);
+      if (ovRes.status === 'fulfilled' && ovRes.value?.data) setOverview(ovRes.value.data);
+      if (payRes.status === 'fulfilled' && payRes.value?.data) setPaymentsData(payRes.value.data);
+      if (shpRes.status === 'fulfilled' && shpRes.value?.data) setShipmentsData(shpRes.value.data);
+      if (dbhRes.status === 'fulfilled' && dbhRes.value?.data) setDbHealth(dbhRes.value.data);
+      if (dbtRes.status === 'fulfilled' && dbtRes.value?.data?.tables) setDbTables(dbtRes.value.data.tables);
+      if (dbbRes.status === 'fulfilled' && dbbRes.value?.data?.backups) setDbBackups(dbbRes.value.data.backups);
+      if (sysRes.status === 'fulfilled' && sysRes.value?.data) {
+        setSystemConfig(sysRes.value.data);
+        setSettingsForm(sysRes.value.data.settings);
       }
     } catch {
-      // handled per call
+      showToast('Failed to synchronize Database Management records.', 'error');
     } finally {
       setLoading(false);
     }
@@ -136,13 +292,22 @@ export default function SuperAdminDashboard() {
     customStart,
     customEnd,
     globalSearch,
+    prodPage,
+    prodFilters,
+    garPage,
+    garFilters,
+    mechPage,
+    mechFilters,
     userPage,
     userRoleFilter,
     userStatusFilter,
+    merchantPage,
+    merchantStatusFilter,
+    bookingStatusFilter,
     orderPage,
     orderStatusFilter,
-    stockFilter,
-    securityOnlyLogs,
+    auditPage,
+    auditFilters,
   ]);
 
   useEffect(() => {
@@ -151,16 +316,16 @@ export default function SuperAdminDashboard() {
 
   if (!isAuthorizedSuperAdmin) {
     return (
-      <div className="min-h-[75vh] flex items-center justify-center p-6 bg-[#F3F5F8]">
-        <div className="max-w-md w-full bg-white rounded-3xl p-8 border border-[#AEBBCB]/40 shadow-xl text-center space-y-4">
-          <div className="w-16 h-16 rounded-2xl bg-[#C92A2A]/10 text-[#C92A2A] flex items-center justify-center mx-auto">
+      <div className="min-h-[75vh] bg-[#F3F5F8] flex items-center justify-center p-6">
+        <div className="bg-white rounded-3xl p-8 max-w-md w-full border border-[#AEBBCB]/40 shadow-xl text-center space-y-4">
+          <div className="w-16 h-16 rounded-2xl bg-[#14213D] text-[#C5A46D] flex items-center justify-center mx-auto shadow-lg">
             <ShieldAlert className="w-8 h-8" />
           </div>
           <h1 className="font-heading font-black text-2xl text-[#14213D]">
             Super Admin Clearance Required
           </h1>
           <p className="text-xs text-slate-600 leading-relaxed">
-            Access to the PartsBondhu Super Admin Command Center is strictly limited to authenticated owner-level Super Admin sessions.
+            Access to the PartsBondhu Super Admin Database Management workspace is strictly limited to authenticated owner-level Super Admin sessions.
           </p>
           <div className="flex justify-center gap-3 pt-2">
             <Link to="/" className="px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-bold text-[#14213D]">
@@ -175,21 +340,45 @@ export default function SuperAdminDashboard() {
     );
   }
 
-  const handleInspectUser = async (id) => {
+  const handleOpenRecordDetail = async (type, id) => {
     try {
-      const res = await marketplaceApi.getSuperAdminUserDetail(id);
-      if (res?.data) setSelectedUserDetail(res.data);
+      if (type === 'product') {
+        const res = await marketplaceApi.getSuperAdminProductDetail(id);
+        setDetailState({ type: 'product', data: res.data.product, audit: res.data.recentAudit });
+      } else if (type === 'garage') {
+        const res = await marketplaceApi.getSuperAdminGarageDetail(id);
+        setDetailState({ type: 'garage', data: res.data.garage, audit: res.data.recentAudit });
+      } else if (type === 'mechanic') {
+        const res = await marketplaceApi.getSuperAdminMechanicDetail(id);
+        setDetailState({ type: 'mechanic', data: res.data.mechanic, audit: res.data.recentAudit });
+      } else if (type === 'user') {
+        const res = await marketplaceApi.getSuperAdminUserDetail(id);
+        if (res?.data) setSelectedUserDetail(res.data);
+      } else if (type === 'order') {
+        const res = await marketplaceApi.getSuperAdminOrderDetail(id);
+        if (res?.data) setSelectedOrderDetail(res.data);
+      }
     } catch (err) {
-      showToast(err.message || 'Unable to load user detail.', 'error');
+      showToast(err.message || 'Unable to load record details.', 'error');
     }
   };
 
-  const handleInspectOrder = async (id) => {
+  const handleSaveRecordEdit = async (type, id, payload) => {
+    setBusyAction(true);
     try {
-      const res = await marketplaceApi.getSuperAdminOrderDetail(id);
-      if (res?.data) setSelectedOrderDetail(res.data);
+      if (type === 'product') await marketplaceApi.updateSuperAdminProduct(id, payload);
+      else if (type === 'garage') await marketplaceApi.updateSuperAdminGarage(id, payload);
+      else if (type === 'mechanic') await marketplaceApi.updateSuperAdminMechanic(id, payload);
+      else if (type === 'merchant') await marketplaceApi.updateSuperAdminMerchant(id, payload);
+
+      showToast(`${type.charAt(0).toUpperCase() + type.slice(1)} updated and audit-logged cleanly.`);
+      setEditState(null);
+      setDetailState(null);
+      loadCommandCenter();
     } catch (err) {
-      showToast(err.message || 'Unable to load order detail.', 'error');
+      showToast(err.message || `Failed to save ${type} changes.`, 'error');
+    } finally {
+      setBusyAction(false);
     }
   };
 
@@ -245,7 +434,7 @@ export default function SuperAdminDashboard() {
     try {
       await marketplaceApi.createSuperAdminDbBackup({
         confirm: true,
-        notes: backupNotes || 'Manual verified backup from Super Admin Command Center',
+        notes: backupNotes || 'Manual verified backup from Super Admin Database Management',
       });
       setBackupNotes('');
       showToast('Verified SQL backup created and checksum stored!');
@@ -265,7 +454,7 @@ export default function SuperAdminDashboard() {
         backupId: restoreTarget.id,
         confirmPhrase: restorePhrase,
       });
-      showToast('Database restored cleanly (automatic safety backup captured).');
+      showToast('Database restored cleanly.');
       setRestoreTarget(null);
       setRestorePhrase('');
       loadCommandCenter();
@@ -294,7 +483,7 @@ export default function SuperAdminDashboard() {
 
   return (
     <div className="min-h-screen bg-[#F3F5F8] text-[#182235] flex flex-col lg:flex-row font-sans">
-      {/* Collapsible Midnight Navy Sidebar */}
+      {/* Left Navigation Sidebar */}
       <aside
         className={`bg-[#14213D] text-white border-r border-[#AEBBCB]/20 shrink-0 transition-all duration-200 ${
           sidebarOpen ? 'w-full lg:w-64' : 'w-full lg:w-20'
@@ -304,10 +493,10 @@ export default function SuperAdminDashboard() {
           {sidebarOpen && (
             <div>
               <span className="text-[10px] font-bold uppercase tracking-widest text-[#C5A46D] block">
-                Owner Authority
+                Database Management
               </span>
               <span className="font-heading font-black text-base tracking-tight text-white">
-                Super Admin HQ
+                Super Admin CRM
               </span>
             </div>
           )}
@@ -321,60 +510,105 @@ export default function SuperAdminDashboard() {
           </button>
         </div>
 
-        <nav className="p-3 flex lg:flex-col gap-1.5 overflow-x-auto">
-          {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
-            const active = activeTab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setActiveTab(item.id)}
-                className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all ${
-                  active
-                    ? 'bg-[#C92A2A] text-white shadow-md'
-                    : 'text-[#AEBBCB] hover:text-white hover:bg-[#252D3A]'
-                }`}
-              >
-                <Icon className="w-4 h-4 shrink-0" />
-                {sidebarOpen && <span>{item.label}</span>}
-              </button>
-            );
-          })}
+        <nav className="p-3 space-y-4 overflow-x-auto lg:overflow-x-visible">
+          <div>
+            {sidebarOpen && (
+              <span className="px-3 text-[10px] font-bold uppercase tracking-wider text-[#AEBBCB]/70 block mb-1.5">
+                Database Management
+              </span>
+            )}
+            <div className="flex lg:flex-col gap-1 overflow-x-auto pb-1">
+              {DB_MANAGEMENT_TABS.map((item) => {
+                const Icon = item.icon;
+                const active = activeTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setActiveTab(item.id)}
+                    className={`flex items-center gap-3 px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition-all ${
+                      active
+                        ? 'bg-[#C92A2A] text-white shadow-md'
+                        : 'text-[#AEBBCB] hover:text-white hover:bg-[#252D3A]'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4 shrink-0" />
+                    {sidebarOpen && <span>{item.label}</span>}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="pt-2 border-t border-[#AEBBCB]/15">
+            {sidebarOpen && (
+              <span className="px-3 text-[10px] font-bold uppercase tracking-wider text-[#AEBBCB]/70 block mb-1.5">
+                Platform Operations
+              </span>
+            )}
+            <div className="flex lg:flex-col gap-1 overflow-x-auto pb-1">
+              {OPS_TABS.map((item) => {
+                const Icon = item.icon;
+                const active = activeTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setActiveTab(item.id)}
+                    className={`flex items-center gap-3 px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition-all ${
+                      active
+                        ? 'bg-[#C92A2A] text-white shadow-md'
+                        : 'text-[#AEBBCB] hover:text-white hover:bg-[#252D3A]'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4 shrink-0" />
+                    {sidebarOpen && <span>{item.label}</span>}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         </nav>
       </aside>
 
-      {/* Main Command Workspace */}
-      <main className="flex-1 p-4 sm:p-6 lg:p-8 space-y-6 overflow-x-hidden">
-        {/* Top Command Header */}
-        <div className="bg-white rounded-3xl p-5 border border-[#AEBBCB]/35 shadow-sm flex flex-col xl:flex-row xl:items-center justify-between gap-4">
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="relative flex-1 min-w-[220px]">
+      {/* Main Database Management Workspace */}
+      <main className="flex-1 p-4 sm:p-6 lg:p-7 space-y-5 overflow-x-hidden">
+        {/* Top Global Search + Date Range + Active Admin Bar */}
+        <div className="bg-white rounded-3xl p-4 sm:p-5 border border-[#AEBBCB]/35 shadow-sm flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-3 flex-1">
+            <div className="relative flex-1 min-w-[230px]">
               <input
                 type="text"
-                placeholder="Global search (users, orders, parts, audit logs)..."
+                placeholder="Search products, garages, mechanics, owners, email, phone, or ID..."
                 value={globalSearch}
-                onChange={(e) => setGlobalSearch(e.target.value)}
-                className="w-full pl-9 pr-3 py-2 rounded-xl border border-[#AEBBCB]/50 bg-[#F3F5F8] text-xs focus:outline-none focus:border-[#C92A2A]"
+                onChange={(e) => {
+                  setGlobalSearch(e.target.value);
+                  setProdPage(1);
+                  setGarPage(1);
+                  setMechPage(1);
+                  setUserPage(1);
+                  setMerchantPage(1);
+                  setOrderPage(1);
+                  setAuditPage(1);
+                }}
+                className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-[#AEBBCB]/50 bg-[#F3F5F8] text-xs focus:outline-none focus:border-[#C92A2A]"
               />
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3 pointer-events-none" />
             </div>
 
-            {/* Date Filter Pills */}
-            <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
+            <div className="flex flex-wrap items-center gap-1 text-[11px] font-bold">
               {[
+                ['all', 'All Time'],
                 ['today', 'Today'],
                 ['7d', '7D'],
                 ['30d', '30D'],
-                ['90d', '90D'],
-                ['all', 'All Time'],
                 ['custom', 'Custom'],
               ].map(([key, label]) => (
                 <button
                   key={key}
                   type="button"
                   onClick={() => setDateRange(key)}
-                  className={`px-3 py-1.5 rounded-lg border transition-colors ${
+                  className={`px-2.5 py-1.5 rounded-lg border transition-colors ${
                     dateRange === key
                       ? 'bg-[#14213D] text-white border-[#14213D]'
                       : 'bg-white text-slate-600 border-[#AEBBCB]/40 hover:border-[#14213D]'
@@ -386,15 +620,15 @@ export default function SuperAdminDashboard() {
             </div>
 
             {dateRange === 'custom' && (
-              <div className="flex items-center gap-2 text-xs">
-                <input type="date" value={customStart} onChange={(e) => setCustomStart(e.target.value)} className="px-2 py-1 rounded-lg border border-slate-200" />
+              <div className="flex items-center gap-1.5 text-xs">
+                <input type="date" value={customStart} onChange={(e) => setCustomStart(e.target.value)} className="px-2 py-1.5 rounded-lg border border-slate-200" />
                 <span>to</span>
-                <input type="date" value={customEnd} onChange={(e) => setCustomEnd(e.target.value)} className="px-2 py-1 rounded-lg border border-slate-200" />
+                <input type="date" value={customEnd} onChange={(e) => setCustomEnd(e.target.value)} className="px-2 py-1.5 rounded-lg border border-slate-200" />
               </div>
             )}
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5 shrink-0">
             <button
               type="button"
               onClick={loadCommandCenter}
@@ -413,52 +647,353 @@ export default function SuperAdminDashboard() {
           </div>
         </div>
 
-        {/* TAB 1: PLATFORM OVERVIEW */}
+        {/* 1. ALL RECORDS */}
+        {activeTab === 'all' && (
+          <div className="space-y-4">
+            <DbFilterToolbar
+              title="Database Management — All Records"
+              totalCount={allRecordsData.items?.length || 0}
+              onClearFilters={() => {
+                setGlobalSearch('');
+                setDateRange('all');
+              }}
+            />
+            <AllRecordsFeed
+              recordsData={allRecordsData}
+              onSelectCategory={setActiveTab}
+              onViewDetail={handleOpenRecordDetail}
+              formatPrice={formatPrice}
+            />
+          </div>
+        )}
+
+        {/* 2. PRODUCTS */}
+        {activeTab === 'products' && (
+          <div className="space-y-4">
+            <DbFilterToolbar
+              title="Products & Inventory Records"
+              totalCount={productsData.pagination?.total || 0}
+              sortOptions={[
+                ['updated_at', 'Updated At'],
+                ['created_at', 'Created At'],
+                ['price', 'Price'],
+                ['stock_quantity', 'Stock'],
+                ['name', 'Product Name'],
+                ['approval_status', 'Status'],
+              ]}
+              sortBy={prodFilters.sortBy}
+              sortDir={prodFilters.sortDir}
+              onSortByChange={(v) => { setProdFilters({ ...prodFilters, sortBy: v }); setProdPage(1); }}
+              onSortDirToggle={() => setProdFilters({ ...prodFilters, sortDir: prodFilters.sortDir === 'asc' ? 'desc' : 'asc' })}
+              onClearFilters={() => {
+                setProdFilters({ category: '', brand: '', merchantId: '', minPrice: '', maxPrice: '', stockFilter: '', approvalStatus: '', sortBy: 'updated_at', sortDir: 'desc' });
+                setGlobalSearch('');
+                setDateRange('all');
+                setProdPage(1);
+              }}
+            >
+              <select value={prodFilters.category} onChange={(e) => { setProdFilters({ ...prodFilters, category: e.target.value }); setProdPage(1); }} className="px-3 py-2 rounded-xl border border-slate-200 bg-white">
+                <option value="">All Categories</option>
+                {(dbMeta.categories || []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+              <select value={prodFilters.brand} onChange={(e) => { setProdFilters({ ...prodFilters, brand: e.target.value }); setProdPage(1); }} className="px-3 py-2 rounded-xl border border-slate-200 bg-white">
+                <option value="">All Brands</option>
+                {(dbMeta.brands || []).map((b) => <option key={b.id} value={b.id}>{b.name} ({b.machineCategoryId})</option>)}
+              </select>
+              <select value={prodFilters.merchantId} onChange={(e) => { setProdFilters({ ...prodFilters, merchantId: e.target.value }); setProdPage(1); }} className="px-3 py-2 rounded-xl border border-slate-200 bg-white">
+                <option value="">All Merchants</option>
+                {(dbMeta.merchants || []).map((m) => <option key={m.id} value={m.id}>{m.shopName}</option>)}
+              </select>
+              <select value={prodFilters.approvalStatus} onChange={(e) => { setProdFilters({ ...prodFilters, approvalStatus: e.target.value }); setProdPage(1); }} className="px-3 py-2 rounded-xl border border-slate-200 bg-white">
+                <option value="">All Approval States</option>
+                <option value="approved">Approved</option>
+                <option value="pending">Pending</option>
+                <option value="rejected">Rejected</option>
+              </select>
+              <select value={prodFilters.stockFilter} onChange={(e) => { setProdFilters({ ...prodFilters, stockFilter: e.target.value }); setProdPage(1); }} className="px-3 py-2 rounded-xl border border-slate-200 bg-white">
+                <option value="">All Stock States</option>
+                <option value="in_stock">In Stock</option>
+                <option value="low">Low Stock</option>
+                <option value="out">Out of Stock</option>
+                <option value="archived">Archived</option>
+              </select>
+              <div className="flex gap-1.5">
+                <input type="number" placeholder="Min ৳" value={prodFilters.minPrice} onChange={(e) => { setProdFilters({ ...prodFilters, minPrice: e.target.value }); setProdPage(1); }} className="w-1/2 px-2.5 py-2 rounded-xl border border-slate-200 bg-white" />
+                <input type="number" placeholder="Max ৳" value={prodFilters.maxPrice} onChange={(e) => { setProdFilters({ ...prodFilters, maxPrice: e.target.value }); setProdPage(1); }} className="w-1/2 px-2.5 py-2 rounded-xl border border-slate-200 bg-white" />
+              </div>
+            </DbFilterToolbar>
+
+            <ProductRecordCards
+              items={productsData.items}
+              pagination={productsData.pagination}
+              page={prodPage}
+              onPageChange={setProdPage}
+              onView={(id) => handleOpenRecordDetail('product', id)}
+              onEdit={(prod) => setEditState({ type: 'product', data: prod })}
+              formatPrice={formatPrice}
+            />
+          </div>
+        )}
+
+        {/* 3. GARAGES */}
+        {activeTab === 'garages' && (
+          <div className="space-y-4">
+            <DbFilterToolbar
+              title="Garage Workshop Records"
+              totalCount={garagesData.pagination?.total || 0}
+              sortOptions={[
+                ['updated_at', 'Updated At'],
+                ['name', 'Garage Name'],
+                ['city', 'Location'],
+                ['verification_status', 'Verification'],
+              ]}
+              sortBy={garFilters.sortBy}
+              sortDir={garFilters.sortDir}
+              onSortByChange={(v) => { setGarFilters({ ...garFilters, sortBy: v }); setGarPage(1); }}
+              onSortDirToggle={() => setGarFilters({ ...garFilters, sortDir: garFilters.sortDir === 'asc' ? 'desc' : 'asc' })}
+              onClearFilters={() => {
+                setGarFilters({ location: '', verificationStatus: '', activeFilter: '', serviceCategory: '', sortBy: 'updated_at', sortDir: 'desc' });
+                setGlobalSearch('');
+                setDateRange('all');
+                setGarPage(1);
+              }}
+            >
+              <input type="text" placeholder="Filter location (city/area)..." value={garFilters.location} onChange={(e) => { setGarFilters({ ...garFilters, location: e.target.value }); setGarPage(1); }} className="px-3 py-2 rounded-xl border border-slate-200 bg-white" />
+              <select value={garFilters.verificationStatus} onChange={(e) => { setGarFilters({ ...garFilters, verificationStatus: e.target.value }); setGarPage(1); }} className="px-3 py-2 rounded-xl border border-slate-200 bg-white">
+                <option value="">All Verification States</option>
+                <option value="approved">Verified</option>
+                <option value="pending">Pending</option>
+                <option value="rejected">Rejected</option>
+                <option value="suspended">Suspended</option>
+              </select>
+              <select value={garFilters.activeFilter} onChange={(e) => { setGarFilters({ ...garFilters, activeFilter: e.target.value }); setGarPage(1); }} className="px-3 py-2 rounded-xl border border-slate-200 bg-white">
+                <option value="">All Active States</option>
+                <option value="active">Active</option>
+                <option value="inactive">Inactive</option>
+              </select>
+              <select value={garFilters.serviceCategory} onChange={(e) => { setGarFilters({ ...garFilters, serviceCategory: e.target.value }); setGarPage(1); }} className="px-3 py-2 rounded-xl border border-slate-200 bg-white">
+                <option value="">All Service Categories</option>
+                {(dbMeta.serviceCategories || []).map((sc) => <option key={sc.id} value={sc.id}>{sc.name}</option>)}
+              </select>
+            </DbFilterToolbar>
+
+            <GarageRecordCards
+              items={garagesData.items}
+              pagination={garagesData.pagination}
+              page={garPage}
+              onPageChange={setGarPage}
+              onView={(id) => handleOpenRecordDetail('garage', id)}
+              onEdit={(gar) => setEditState({ type: 'garage', data: gar })}
+            />
+          </div>
+        )}
+
+        {/* 4. MECHANICS */}
+        {activeTab === 'mechanics' && (
+          <div className="space-y-4">
+            <DbFilterToolbar
+              title="Mechanic Specialist Records"
+              totalCount={mechanicsData.pagination?.total || 0}
+              sortOptions={[
+                ['updated_at', 'Updated At'],
+                ['full_name', 'Mechanic Name'],
+                ['experience_years', 'Experience'],
+                ['verification_status', 'Verification'],
+              ]}
+              sortBy={mechFilters.sortBy}
+              sortDir={mechFilters.sortDir}
+              onSortByChange={(v) => { setMechFilters({ ...mechFilters, sortBy: v }); setMechPage(1); }}
+              onSortDirToggle={() => setMechFilters({ ...mechFilters, sortDir: mechFilters.sortDir === 'asc' ? 'desc' : 'asc' })}
+              onClearFilters={() => {
+                setMechFilters({ location: '', garageId: '', skill: '', minExperience: '', availability: '', verificationStatus: '', sortBy: 'updated_at', sortDir: 'desc' });
+                setGlobalSearch('');
+                setDateRange('all');
+                setMechPage(1);
+              }}
+            >
+              <input type="text" placeholder="Filter location..." value={mechFilters.location} onChange={(e) => { setMechFilters({ ...mechFilters, location: e.target.value }); setMechPage(1); }} className="px-3 py-2 rounded-xl border border-slate-200 bg-white" />
+              <select value={mechFilters.garageId} onChange={(e) => { setMechFilters({ ...mechFilters, garageId: e.target.value }); setMechPage(1); }} className="px-3 py-2 rounded-xl border border-slate-200 bg-white">
+                <option value="">All Associated Garages</option>
+                {(dbMeta.garages || []).map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+              </select>
+              <input type="text" placeholder="Filter skill (e.g. Hybrid, EFI)..." value={mechFilters.skill} onChange={(e) => { setMechFilters({ ...mechFilters, skill: e.target.value }); setMechPage(1); }} className="px-3 py-2 rounded-xl border border-slate-200 bg-white" />
+              <input type="number" min="0" placeholder="Min Years Exp" value={mechFilters.minExperience} onChange={(e) => { setMechFilters({ ...mechFilters, minExperience: e.target.value }); setMechPage(1); }} className="px-3 py-2 rounded-xl border border-slate-200 bg-white" />
+              <select value={mechFilters.availability} onChange={(e) => { setMechFilters({ ...mechFilters, availability: e.target.value }); setMechPage(1); }} className="px-3 py-2 rounded-xl border border-slate-200 bg-white">
+                <option value="">All Availability</option>
+                <option value="available">Available</option>
+                <option value="unavailable">Unavailable</option>
+              </select>
+              <select value={mechFilters.verificationStatus} onChange={(e) => { setMechFilters({ ...mechFilters, verificationStatus: e.target.value }); setMechPage(1); }} className="px-3 py-2 rounded-xl border border-slate-200 bg-white">
+                <option value="">All Verification States</option>
+                <option value="approved">Verified</option>
+                <option value="pending">Pending</option>
+                <option value="rejected">Rejected</option>
+              </select>
+            </DbFilterToolbar>
+
+            <MechanicRecordCards
+              items={mechanicsData.items}
+              pagination={mechanicsData.pagination}
+              page={mechPage}
+              onPageChange={setMechPage}
+              onView={(id) => handleOpenRecordDetail('mechanic', id)}
+              onEdit={(mech) => setEditState({ type: 'mechanic', data: mech })}
+            />
+          </div>
+        )}
+
+        {/* 5. USERS */}
+        {activeTab === 'users' && (
+          <div className="space-y-4">
+            <DbFilterToolbar
+              title="User Account Records"
+              totalCount={usersData.pagination?.total || 0}
+              onClearFilters={() => { setUserRoleFilter(''); setUserStatusFilter(''); setGlobalSearch(''); setUserPage(1); }}
+            >
+              <select value={userRoleFilter} onChange={(e) => { setUserRoleFilter(e.target.value); setUserPage(1); }} className="px-3 py-2 rounded-xl border border-slate-200 bg-white">
+                <option value="">All Roles</option>
+                <option value="customer">Customer</option>
+                <option value="merchant">Merchant</option>
+                <option value="individual_seller">Individual Seller</option>
+                <option value="garage_owner">Garage Owner</option>
+                <option value="mechanic">Mechanic</option>
+                <option value="admin">Admin</option>
+                <option value="super_admin">Super Admin</option>
+              </select>
+              <select value={userStatusFilter} onChange={(e) => { setUserStatusFilter(e.target.value); setUserPage(1); }} className="px-3 py-2 rounded-xl border border-slate-200 bg-white">
+                <option value="">All Statuses</option>
+                <option value="active">Active</option>
+                <option value="suspended">Suspended</option>
+              </select>
+            </DbFilterToolbar>
+            <UserRecordCards
+              items={usersData.items}
+              pagination={usersData.pagination}
+              page={userPage}
+              onPageChange={setUserPage}
+              currentUserId={user.id}
+              onInspect={(id) => handleOpenRecordDetail('user', id)}
+              onToggleSuspend={(u) => setSuspendTarget(u)}
+            />
+          </div>
+        )}
+
+        {/* 6. MERCHANTS */}
+        {activeTab === 'merchants' && (
+          <div className="space-y-4">
+            <DbFilterToolbar
+              title="Merchant Store Records"
+              totalCount={merchantsData.pagination?.total || 0}
+              onClearFilters={() => { setMerchantStatusFilter(''); setGlobalSearch(''); setMerchantPage(1); }}
+            >
+              <select value={merchantStatusFilter} onChange={(e) => { setMerchantStatusFilter(e.target.value); setMerchantPage(1); }} className="px-3 py-2 rounded-xl border border-slate-200 bg-white">
+                <option value="">All Approval States</option>
+                <option value="approved">Approved</option>
+                <option value="pending">Pending</option>
+                <option value="rejected">Rejected</option>
+              </select>
+            </DbFilterToolbar>
+            <MerchantRecordCards
+              items={merchantsData.items}
+              pagination={merchantsData.pagination}
+              page={merchantPage}
+              onPageChange={setMerchantPage}
+              onEdit={(m) => setEditState({ type: 'merchant', data: m })}
+            />
+          </div>
+        )}
+
+        {/* 7. BOOKINGS */}
+        {activeTab === 'bookings' && (
+          <div className="space-y-4">
+            <DbFilterToolbar
+              title="Service Booking Records"
+              totalCount={bookingsList.length}
+              onClearFilters={() => { setBookingStatusFilter(''); setGlobalSearch(''); }}
+            >
+              <select value={bookingStatusFilter} onChange={(e) => setBookingStatusFilter(e.target.value)} className="px-3 py-2 rounded-xl border border-slate-200 bg-white">
+                <option value="">All Booking Statuses</option>
+                {['pending', 'accepted', 'reschedule_requested', 'confirmed', 'in_progress', 'completed', 'cancelled', 'rejected'].map((s) => (
+                  <option key={s} value={s}>{s.replace(/_/g, ' ').toUpperCase()}</option>
+                ))}
+              </select>
+            </DbFilterToolbar>
+            <BookingAndOrderCards mode="bookings" items={bookingsList} formatPrice={formatPrice} />
+          </div>
+        )}
+
+        {/* 8. ORDERS */}
+        {activeTab === 'orders' && (
+          <div className="space-y-4">
+            <DbFilterToolbar
+              title="Customer Order Records"
+              totalCount={ordersData.pagination?.total || 0}
+              onClearFilters={() => { setOrderStatusFilter(''); setGlobalSearch(''); setOrderPage(1); }}
+            >
+              <select value={orderStatusFilter} onChange={(e) => { setOrderStatusFilter(e.target.value); setOrderPage(1); }} className="px-3 py-2 rounded-xl border border-slate-200 bg-white">
+                <option value="">All Order Statuses</option>
+                {['pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled'].map((s) => (
+                  <option key={s} value={s}>{s.toUpperCase()}</option>
+                ))}
+              </select>
+            </DbFilterToolbar>
+            <BookingAndOrderCards
+              mode="orders"
+              items={ordersData.items}
+              pagination={ordersData.pagination}
+              page={orderPage}
+              onPageChange={setOrderPage}
+              onInspectOrder={(id) => handleOpenRecordDetail('order', id)}
+              onExportCsv={handleExportOrdersCsv}
+              formatPrice={formatPrice}
+            />
+          </div>
+        )}
+
+        {/* 9. AUDIT HISTORY (IMMUTABLE CHRONOLOGICAL FEED) */}
+        {activeTab === 'audit' && (
+          <AuditHistoryFeed
+            auditData={auditData}
+            admins={dbMeta.admins}
+            filters={auditFilters}
+            onChangeFilters={setAuditFilters}
+            onClearFilters={() => {
+              setAuditFilters({ actorUserId: '', entityType: '', action: '', recordId: '', securityOnly: false, sortDir: 'desc' });
+              setGlobalSearch('');
+              setDateRange('all');
+              setAuditPage(1);
+            }}
+            page={auditPage}
+            onPageChange={setAuditPage}
+          />
+        )}
+
+        {/* SECONDARY OPS: ANALYTICS SUMMARY */}
         {activeTab === 'overview' && kpis && (
           <div className="space-y-6">
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
               <div className="bg-white p-4 rounded-2xl border border-[#AEBBCB]/35 shadow-sm">
                 <span className="text-[10px] font-bold uppercase text-slate-500">Registered Users</span>
                 <div className="font-heading font-black text-2xl text-[#14213D] mt-1">{kpis.totalUsers}</div>
-                <span className="text-[11px] text-slate-500">{kpis.activeAccounts} active • {kpis.suspendedAccounts} suspended</span>
               </div>
               <div className="bg-white p-4 rounded-2xl border border-[#AEBBCB]/35 shadow-sm">
-                <span className="text-[10px] font-bold uppercase text-slate-500">Accounts Breakdown</span>
-                <div className="font-heading font-black text-lg text-[#14213D] mt-1">
-                  {kpis.totalCustomers}C / {kpis.totalMerchants}M / {kpis.totalSellers}S
-                </div>
-                <span className="text-[11px] text-slate-500">{kpis.totalAdmins} admin(s)</span>
-              </div>
-              <div className="bg-white p-4 rounded-2xl border border-[#AEBBCB]/35 shadow-sm">
-                <span className="text-[10px] font-bold uppercase text-slate-500">Catalog & Approvals</span>
+                <span className="text-[10px] font-bold uppercase text-slate-500">Products</span>
                 <div className="font-heading font-black text-2xl text-[#C92A2A] mt-1">{kpis.totalProducts}</div>
-                <span className="text-[11px] text-amber-700 font-semibold">{kpis.pendingProductApprovals} pending review</span>
+              </div>
+              <div className="bg-white p-4 rounded-2xl border border-[#AEBBCB]/35 shadow-sm">
+                <span className="text-[10px] font-bold uppercase text-slate-500">Garages &amp; Mechanics</span>
+                <div className="font-heading font-black text-2xl text-[#14213D] mt-1">{kpis.totalGarages} / {kpis.totalMechanics}</div>
               </div>
               <div className="bg-white p-4 rounded-2xl border border-[#AEBBCB]/35 shadow-sm">
                 <span className="text-[10px] font-bold uppercase text-slate-500">Gross Sales</span>
-                <div className="font-heading font-black text-2xl text-[#14213D] mt-1">{formatPrice(kpis.grossSales)}</div>
-                <span className="text-[11px] text-emerald-700 font-semibold">Verified Paid: {formatPrice(kpis.actualPlatformRevenue)}</span>
+                <div className="font-heading font-black text-2xl text-emerald-700 mt-1">{formatPrice(kpis.grossSales)}</div>
               </div>
-              <div className="bg-white p-4 rounded-2xl border border-[#AEBBCB]/35 shadow-sm">
-                <span className="text-[10px] font-bold uppercase text-slate-500">Orders & Operations</span>
-                <div className="font-heading font-black text-2xl text-[#14213D] mt-1">{kpis.totalOrders}</div>
-                <span className="text-[11px] text-slate-500">{kpis.activeShipments} active shipments • {kpis.openComplaints} complaints</span>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 sm:grid-cols-6 gap-3 text-center text-xs">
-              {Object.entries(kpis.ordersByStatus).map(([st, val]) => (
-                <div key={st} className="bg-white p-3 rounded-2xl border border-[#AEBBCB]/30">
-                  <span className="uppercase text-[10px] font-bold text-slate-400 block">{st}</span>
-                  <span className="font-heading font-black text-lg text-[#14213D]">{val}</span>
-                </div>
-              ))}
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-              <div className="lg:col-span-8 bg-white rounded-3xl p-6 border border-[#AEBBCB]/35 shadow-sm space-y-4">
+              <div className="lg:col-span-7 bg-white rounded-3xl p-6 border border-[#AEBBCB]/35 shadow-sm space-y-3">
                 <h3 className="font-heading font-bold text-base text-[#14213D]">Gross Sales Trend</h3>
-                <div className="h-64 w-full">
+                <div className="h-56 w-full">
                   <ResponsiveContainer width="100%" height="100%">
                     <AreaChart data={overview.charts.dailyTrend}>
                       <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
@@ -470,319 +1005,70 @@ export default function SuperAdminDashboard() {
                   </ResponsiveContainer>
                 </div>
               </div>
-
-              <div className="lg:col-span-4 bg-white rounded-3xl p-6 border border-[#AEBBCB]/35 shadow-sm space-y-4">
-                <h3 className="font-heading font-bold text-base text-[#14213D]">Payments & Escrow Summary</h3>
-                <div className="space-y-3 text-xs">
-                  <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 flex justify-between">
-                    <span className="font-semibold text-emerald-900">Verified Payments</span>
-                    <span className="font-bold text-emerald-800">{formatPrice(kpis.successfulPayments)}</span>
-                  </div>
-                  <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 flex justify-between">
-                    <span className="font-semibold text-amber-900">Pending Verification</span>
-                    <span className="font-bold text-amber-800">{formatPrice(kpis.pendingPayments)}</span>
-                  </div>
-                  <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 flex justify-between">
-                    <span className="font-semibold text-rose-900">Refunds Issued</span>
-                    <span className="font-bold text-rose-800">{formatPrice(kpis.refundTotals)}</span>
-                  </div>
-                  <div className="p-3 rounded-xl bg-[#F3F5F8] border border-[#AEBBCB]/40 flex justify-between">
-                    <span className="font-semibold text-slate-700">Rare-Part Requests</span>
-                    <span className="font-bold text-[#14213D]">{kpis.rarePartsRequests}</span>
-                  </div>
+              <div className="lg:col-span-5 bg-white rounded-3xl p-6 border border-[#AEBBCB]/35 shadow-sm space-y-3">
+                <h3 className="font-heading font-bold text-base text-[#14213D]">Accounts by Role</h3>
+                <div className="h-56 w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={overview.charts.roleDistribution}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                      <XAxis dataKey="role" fontSize={10} stroke="#64748b" />
+                      <YAxis fontSize={11} stroke="#64748b" />
+                      <Tooltip />
+                      <Bar dataKey="count" fill="#14213D" radius={[6, 6, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
                 </div>
               </div>
             </div>
           </div>
         )}
 
-        {/* TAB 2: GLOBAL USERS */}
-        {activeTab === 'users' && (
-          <div className="bg-white rounded-3xl p-6 border border-[#AEBBCB]/35 shadow-sm space-y-4 text-xs">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="font-heading font-black text-lg text-[#14213D]">
-                Global User Directory ({usersData.pagination.total})
-              </h2>
-              <div className="flex flex-wrap gap-2">
-                <select value={userRoleFilter} onChange={(e) => { setUserRoleFilter(e.target.value); setUserPage(1); }} className="px-3 py-2 rounded-xl border border-slate-200">
-                  <option value="">All Roles</option>
-                  <option value="customer">Customer</option>
-                  <option value="merchant">Merchant</option>
-                  <option value="individual_seller">Individual Seller</option>
-                  <option value="admin">Admin</option>
-                  <option value="super_admin">Super Admin</option>
-                </select>
-                <select value={userStatusFilter} onChange={(e) => { setUserStatusFilter(e.target.value); setUserPage(1); }} className="px-3 py-2 rounded-xl border border-slate-200">
-                  <option value="">All Statuses</option>
-                  <option value="active">Active</option>
-                  <option value="suspended">Suspended</option>
-                </select>
-              </div>
-            </div>
-
-            <div className="overflow-x-auto">
-              <table className="w-full text-left">
-                <thead className="bg-[#F3F5F8] text-slate-500 uppercase font-bold">
-                  <tr>
-                    <th className="py-2.5 px-3">User</th>
-                    <th className="py-2.5 px-3">Contact</th>
-                    <th className="py-2.5 px-3">Role</th>
-                    <th className="py-2.5 px-3">Status</th>
-                    <th className="py-2.5 px-3">Joined</th>
-                    <th className="py-2.5 px-3 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {usersData.items.map((u) => (
-                    <tr key={u.id}>
-                      <td className="py-2.5 px-3">
-                        <span className="font-bold text-[#14213D] block">{u.name}</span>
-                        <span className="font-mono text-[11px] text-slate-400">{u.id}</span>
-                      </td>
-                      <td className="py-2.5 px-3">{u.email}<br /><span className="text-slate-400">{u.phone || '-'}</span></td>
-                      <td className="py-2.5 px-3 uppercase font-mono font-bold">{u.role}</td>
-                      <td className="py-2.5 px-3">
-                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${u.isActive ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-700'}`}>
-                          {u.isActive ? 'Active' : 'Suspended'}
-                        </span>
-                      </td>
-                      <td className="py-2.5 px-3 text-slate-500">{u.createdAt ? new Date(u.createdAt).toLocaleDateString() : '-'}</td>
-                      <td className="py-2.5 px-3 text-right space-x-2">
-                        <button onClick={() => handleInspectUser(u.id)} className="px-2.5 py-1 rounded-lg border border-slate-200 font-bold text-[#14213D]">Inspect</button>
-                        {u.id !== user.id && (
-                          <button
-                            onClick={() => setSuspendTarget(u)}
-                            className={`px-2.5 py-1 rounded-lg font-bold ${u.isActive ? 'bg-rose-50 text-rose-700' : 'bg-emerald-600 text-white'}`}
-                          >
-                            {u.isActive ? 'Suspend' : 'Reactivate'}
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            {usersData.pagination.totalPages > 1 && (
-              <div className="flex justify-end gap-2 pt-2">
-                <button disabled={userPage <= 1} onClick={() => setUserPage((p) => p - 1)} className="px-3 py-1 rounded-lg border border-slate-200 disabled:opacity-40">Prev</button>
-                <span className="px-2 py-1">Page {userPage} / {usersData.pagination.totalPages}</span>
-                <button disabled={userPage >= usersData.pagination.totalPages} onClick={() => setUserPage((p) => p + 1)} className="px-3 py-1 rounded-lg border border-slate-200 disabled:opacity-40">Next</button>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* TAB 3: GLOBAL ORDERS & CSV EXPORT */}
-        {activeTab === 'orders' && (
-          <div className="bg-white rounded-3xl p-6 border border-[#AEBBCB]/35 shadow-sm space-y-4 text-xs">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="font-heading font-black text-lg text-[#14213D]">
-                Global Order Monitoring ({ordersData.pagination.total})
-              </h2>
-              <div className="flex gap-2">
-                <select value={orderStatusFilter} onChange={(e) => { setOrderStatusFilter(e.target.value); setOrderPage(1); }} className="px-3 py-2 rounded-xl border border-slate-200">
-                  <option value="">All Statuses</option>
-                  {['pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled'].map((s) => (
-                    <option key={s} value={s}>{s.toUpperCase()}</option>
-                  ))}
-                </select>
-                <button
-                  type="button"
-                  onClick={handleExportOrdersCsv}
-                  className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#14213D] text-white font-bold"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  <span>Export CSV</span>
-                </button>
-              </div>
-            </div>
-
-            <div className="overflow-x-auto">
-              <table className="w-full text-left">
-                <thead className="bg-[#F3F5F8] text-slate-500 uppercase font-bold">
-                  <tr>
-                    <th className="py-2.5 px-3">Order ID</th>
-                    <th className="py-2.5 px-3">Customer</th>
-                    <th className="py-2.5 px-3">Total / Shipping</th>
-                    <th className="py-2.5 px-3">Status</th>
-                    <th className="py-2.5 px-3">Payment</th>
-                    <th className="py-2.5 px-3">Courier</th>
-                    <th className="py-2.5 px-3 text-right">Inspect</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {ordersData.items.map((o) => (
-                    <tr key={o.id}>
-                      <td className="py-2.5 px-3 font-mono font-bold text-[#14213D]">{o.id}</td>
-                      <td className="py-2.5 px-3">{o.customerName}<br /><span className="text-slate-400">{o.shippingCity}</span></td>
-                      <td className="py-2.5 px-3 font-bold">{formatPrice(o.total)} <span className="text-slate-400 font-normal">(+{formatPrice(o.deliveryFee)})</span></td>
-                      <td className="py-2.5 px-3 uppercase font-bold">{o.status}</td>
-                      <td className="py-2.5 px-3 uppercase">{o.paymentMethod} • {o.paymentStatus}</td>
-                      <td className="py-2.5 px-3">{o.courierName || 'Unassigned'}<br /><span className="font-mono text-[10px] text-slate-400">{o.trackingNumber}</span></td>
-                      <td className="py-2.5 px-3 text-right">
-                        <button onClick={() => handleInspectOrder(o.id)} className="px-2.5 py-1 rounded-lg border border-slate-200 font-bold">Details</button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
-
-        {/* TAB 4: PRODUCTS & INVENTORY */}
-        {activeTab === 'products' && (
-          <div className="space-y-6 text-xs">
-            <div className="bg-white rounded-3xl p-6 border border-[#AEBBCB]/35 shadow-sm space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <h2 className="font-heading font-black text-lg text-[#14213D]">Global Products & Inventory ({productsData.pagination.total})</h2>
-                <select value={stockFilter} onChange={(e) => setStockFilter(e.target.value)} className="px-3 py-2 rounded-xl border border-slate-200">
-                  <option value="">All Stock States</option>
-                  <option value="low">Low Stock</option>
-                  <option value="out">Out of Stock</option>
-                  <option value="archived">Archived</option>
-                </select>
-              </div>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left">
-                  <thead className="bg-[#F3F5F8] text-slate-500 uppercase font-bold">
-                    <tr>
-                      <th className="py-2.5 px-3">Part</th>
-                      <th className="py-2.5 px-3">Owner</th>
-                      <th className="py-2.5 px-3">Price / Cond</th>
-                      <th className="py-2.5 px-3">Stock</th>
-                      <th className="py-2.5 px-3">Sold</th>
-                      <th className="py-2.5 px-3">Approval</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {productsData.items.map((p) => (
-                      <tr key={p.id}>
-                        <td className="py-2.5 px-3 font-bold text-[#14213D]">{p.name}<br /><span className="font-mono text-[10px] text-slate-400">{p.partNumber}</span></td>
-                        <td className="py-2.5 px-3">{p.ownerName} ({p.listingType})</td>
-                        <td className="py-2.5 px-3 font-bold">{formatPrice(p.price)} • {p.condition}</td>
-                        <td className={`py-2.5 px-3 font-bold ${p.isLowStock ? 'text-[#C92A2A]' : 'text-slate-700'}`}>{p.stockCount} pcs</td>
-                        <td className="py-2.5 px-3">{p.unitsSold}</td>
-                        <td className="py-2.5 px-3 uppercase font-bold">{p.approvalStatus} / {p.status}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* TAB 5: PAYMENTS */}
+        {/* SECONDARY OPS: PAYMENTS */}
         {activeTab === 'payments' && (
-          <div className="bg-white rounded-3xl p-6 border border-[#AEBBCB]/35 shadow-sm space-y-4 text-xs">
-            <h2 className="font-heading font-black text-lg text-[#14213D]">Payment Transactions (Credentials Masked)</h2>
+          <div className="space-y-4 text-xs">
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               {paymentsData.summary.map((s, idx) => (
-                <div key={idx} className="p-3 rounded-xl bg-[#F3F5F8] border border-slate-200">
+                <div key={idx} className="p-3 rounded-2xl bg-white border border-slate-200">
                   <span className="uppercase font-bold text-[10px] text-slate-500 block">{s.method} • {s.status}</span>
                   <span className="font-heading font-black text-base text-[#14213D]">{formatPrice(s.totalAmount)} ({s.txCount})</span>
                 </div>
               ))}
             </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left">
-                <thead className="bg-[#F3F5F8] text-slate-500 uppercase font-bold">
-                  <tr>
-                    <th className="py-2.5 px-3">Tx ID</th>
-                    <th className="py-2.5 px-3">Order / Customer</th>
-                    <th className="py-2.5 px-3">Method / Mode</th>
-                    <th className="py-2.5 px-3">Ref / Masked Acct</th>
-                    <th className="py-2.5 px-3">Amount</th>
-                    <th className="py-2.5 px-3">Status</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {paymentsData.items.map((p) => (
-                    <tr key={p.id}>
-                      <td className="py-2.5 px-3 font-mono font-bold">{p.id}</td>
-                      <td className="py-2.5 px-3">{p.orderId} • {p.customerName}</td>
-                      <td className="py-2.5 px-3 uppercase">{p.method} ({p.providerMode})</td>
-                      <td className="py-2.5 px-3 font-mono">{p.gatewayRef || '-'} • {p.accountMasked || '-'}</td>
-                      <td className="py-2.5 px-3 font-bold">{formatPrice(p.amount)}</td>
-                      <td className="py-2.5 px-3 uppercase font-bold">{p.status}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {paymentsData.items.map((p) => (
+                <div key={p.id} className="bg-white rounded-2xl p-4 border border-slate-200 flex justify-between items-center gap-3">
+                  <div>
+                    <span className="font-mono font-bold text-[#14213D]">{p.id}</span>
+                    <p className="text-slate-600">{p.orderId} • {p.customerName}</p>
+                    <span className="text-[11px] text-slate-400">{p.method} ({p.providerMode}) • {p.accountMasked || '-'}</span>
+                  </div>
+                  <div className="text-right">
+                    <span className="font-bold text-[#14213D] block">{formatPrice(p.amount)}</span>
+                    <span className="uppercase text-[10px] font-bold text-emerald-700">{p.status}</span>
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
         )}
 
-        {/* TAB 6: DELIVERY & COURIERS */}
+        {/* SECONDARY OPS: DELIVERY */}
         {activeTab === 'delivery' && (
-          <div className="bg-white rounded-3xl p-6 border border-[#AEBBCB]/35 shadow-sm space-y-4 text-xs">
-            <h2 className="font-heading font-black text-lg text-[#14213D]">Courier Partners & Shipments ({shipmentsData.pagination.total})</h2>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left">
-                <thead className="bg-[#F3F5F8] text-slate-500 uppercase font-bold">
-                  <tr>
-                    <th className="py-2.5 px-3">Tracking / Order</th>
-                    <th className="py-2.5 px-3">Courier</th>
-                    <th className="py-2.5 px-3">City / Recipient</th>
-                    <th className="py-2.5 px-3">Status / Return</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {shipmentsData.items.map((s) => (
-                    <tr key={s.id}>
-                      <td className="py-2.5 px-3 font-mono font-bold">{s.trackingNumber} / {s.orderId}</td>
-                      <td className="py-2.5 px-3">{s.courierName} ({s.providerMode})</td>
-                      <td className="py-2.5 px-3">{s.recipientCity} — {s.recipientName}</td>
-                      <td className="py-2.5 px-3 uppercase font-bold">{s.status} {s.returnStatus !== 'none' ? `(${s.returnStatus})` : ''}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+            {shipmentsData.items.map((s) => (
+              <div key={s.id} className="bg-white rounded-2xl p-4 border border-slate-200 flex justify-between items-center gap-3">
+                <div>
+                  <span className="font-mono font-bold text-[#14213D]">{s.trackingNumber} / {s.orderId}</span>
+                  <p className="text-slate-600">{s.recipientCity} — {s.recipientName}</p>
+                  <span className="text-[11px] text-slate-400">{s.courierName} ({s.providerMode})</span>
+                </div>
+                <span className="uppercase font-bold text-[10px] px-2.5 py-1 rounded-full bg-slate-100 text-[#14213D]">{s.status}</span>
+              </div>
+            ))}
           </div>
         )}
 
-        {/* TAB 7: SECURITY & AUDIT LOGS */}
-        {activeTab === 'audit' && (
-          <div className="bg-white rounded-3xl p-6 border border-[#AEBBCB]/35 shadow-sm space-y-4 text-xs">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="font-heading font-black text-lg text-[#14213D]">Immutable Activity & Security Audit Logs</h2>
-              <label className="flex items-center gap-2 font-bold text-slate-700 cursor-pointer">
-                <input type="checkbox" checked={securityOnlyLogs} onChange={(e) => setSecurityOnlyLogs(e.target.checked)} />
-                <span>Security & Auth Events Only</span>
-              </label>
-            </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left">
-                <thead className="bg-[#F3F5F8] text-slate-500 uppercase font-bold">
-                  <tr>
-                    <th className="py-2.5 px-3">Timestamp</th>
-                    <th className="py-2.5 px-3">Actor</th>
-                    <th className="py-2.5 px-3">Action</th>
-                    <th className="py-2.5 px-3">Target Entity</th>
-                    <th className="py-2.5 px-3">IP</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {auditData.items.map((l) => (
-                    <tr key={l.id}>
-                      <td className="py-2 px-3 text-slate-500">{l.createdAt ? new Date(l.createdAt).toLocaleString() : '-'}</td>
-                      <td className="py-2 px-3 font-semibold">{l.actorName || l.actorUserId || 'System'} ({l.actorRole})</td>
-                      <td className="py-2 px-3 font-mono font-bold text-[#14213D]">{l.action}</td>
-                      <td className="py-2 px-3 font-mono">{l.entityType} #{l.entityId}</td>
-                      <td className="py-2 px-3 font-mono text-slate-400">{l.ipAddress || '-'}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
-
-        {/* TAB 8: DATABASE HEALTH & BACKUPS */}
+        {/* SECONDARY OPS: DB HEALTH & BACKUPS */}
         {activeTab === 'database' && (
           <div className="space-y-6 text-xs">
             {dbHealth && (
@@ -795,7 +1081,7 @@ export default function SuperAdminDashboard() {
                   <span className="text-[11px] text-slate-500">{dbHealth.serverVersion}</span>
                 </div>
                 <div className="bg-white p-4 rounded-2xl border border-[#AEBBCB]/35">
-                  <span className="text-[10px] font-bold uppercase text-slate-400">Schema & Storage</span>
+                  <span className="text-[10px] font-bold uppercase text-slate-400">Schema &amp; Storage</span>
                   <div className="font-heading font-black text-lg text-[#14213D] mt-1">
                     {dbHealth.tableCount} Tables • {dbHealth.databaseSizeMb} MB
                   </div>
@@ -829,7 +1115,7 @@ export default function SuperAdminDashboard() {
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               <div className="bg-white rounded-3xl p-6 border border-[#AEBBCB]/35 shadow-sm space-y-3">
-                <h3 className="font-heading font-bold text-base text-[#14213D]">Backup History & Restore</h3>
+                <h3 className="font-heading font-bold text-base text-[#14213D]">Backup History &amp; Restore</h3>
                 <div className="divide-y divide-slate-100 max-h-80 overflow-y-auto">
                   {dbBackups.map((b) => (
                     <div key={b.id} className="py-3 flex items-center justify-between gap-2">
@@ -851,7 +1137,7 @@ export default function SuperAdminDashboard() {
                     </div>
                   ))}
                   {dbBackups.length === 0 && (
-                    <p className="py-4 text-slate-400">No backups recorded yet. Click "Create Verified SQL Backup" above.</p>
+                    <p className="py-4 text-slate-400">No backups recorded yet.</p>
                   )}
                 </div>
               </div>
@@ -871,11 +1157,11 @@ export default function SuperAdminDashboard() {
           </div>
         )}
 
-        {/* TAB 9: SYSTEM SETTINGS & PROVIDERS */}
+        {/* SECONDARY OPS: SYSTEM SETTINGS */}
         {activeTab === 'settings' && systemConfig && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 text-xs">
             <form onSubmit={handleSaveSettings} className="lg:col-span-6 bg-white rounded-3xl p-6 border border-[#AEBBCB]/35 shadow-sm space-y-4">
-              <h2 className="font-heading font-black text-lg text-[#14213D]">Platform Policy & Commission Settings</h2>
+              <h2 className="font-heading font-black text-lg text-[#14213D]">Platform Policy &amp; Commission Settings</h2>
               <label className="block space-y-1">
                 <span className="font-bold text-slate-600">Platform Name</span>
                 <input value={settingsForm.platformName} onChange={(e) => setSettingsForm({ ...settingsForm, platformName: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-200" />
@@ -925,14 +1211,33 @@ export default function SuperAdminDashboard() {
           </div>
         )}
 
-        {activeTab === 'providers' && (
-          <ProviderModerationPanel mode="super_admin" />
-        )}
-
-        {activeTab === 'repairs' && (
-          <RepairOversightPanel mode="super_admin" />
-        )}
+        {activeTab === 'providers' && <ProviderModerationPanel mode="super_admin" />}
+        {activeTab === 'repairs' && <RepairOversightPanel mode="super_admin" />}
       </main>
+
+      {/* Record Details Modal */}
+      <RecordDetailModal
+        detailState={detailState}
+        onClose={() => setDetailState(null)}
+        onStartEdit={
+          detailState
+            ? () => {
+                setEditState({ type: detailState.type, data: detailState.data });
+                setDetailState(null);
+              }
+            : null
+        }
+        formatPrice={formatPrice}
+      />
+
+      {/* Record Edit Modal */}
+      <RecordEditModal
+        editState={editState}
+        meta={dbMeta}
+        onClose={() => setEditState(null)}
+        onSave={handleSaveRecordEdit}
+        saving={busyAction}
+      />
 
       {/* Suspend / Reactivate Confirmation Modal */}
       {suspendTarget && (
@@ -950,8 +1255,8 @@ export default function SuperAdminDashboard() {
               />
             )}
             <div className="flex justify-end gap-2">
-              <button onClick={() => setSuspendTarget(null)} className="px-4 py-2 rounded-xl border border-slate-200 font-bold">Cancel</button>
-              <button disabled={busyAction} onClick={handleConfirmSuspendToggle} className="px-4 py-2 rounded-xl bg-[#C92A2A] text-white font-bold">
+              <button type="button" onClick={() => setSuspendTarget(null)} className="px-4 py-2 rounded-xl border border-slate-200 font-bold">Cancel</button>
+              <button type="button" disabled={busyAction} onClick={handleConfirmSuspendToggle} className="px-4 py-2 rounded-xl bg-[#C92A2A] text-white font-bold">
                 Confirm
               </button>
             </div>
@@ -974,8 +1279,8 @@ export default function SuperAdminDashboard() {
               className="w-full px-3 py-2 rounded-xl border border-rose-300 font-mono"
             />
             <div className="flex justify-end gap-2">
-              <button onClick={() => { setRestoreTarget(null); setRestorePhrase(''); }} className="px-4 py-2 rounded-xl border border-slate-200 font-bold">Cancel</button>
-              <button disabled={busyAction || restorePhrase !== 'RESTORE_LIVE_DATABASE'} onClick={handleConfirmRestore} className="px-4 py-2 rounded-xl bg-[#C92A2A] text-white font-bold disabled:opacity-40">
+              <button type="button" onClick={() => { setRestoreTarget(null); setRestorePhrase(''); }} className="px-4 py-2 rounded-xl border border-slate-200 font-bold">Cancel</button>
+              <button type="button" disabled={busyAction || restorePhrase !== 'RESTORE_LIVE_DATABASE'} onClick={handleConfirmRestore} className="px-4 py-2 rounded-xl bg-[#C92A2A] text-white font-bold disabled:opacity-40">
                 Execute Verified Restore
               </button>
             </div>
@@ -989,7 +1294,7 @@ export default function SuperAdminDashboard() {
           <div className="bg-white rounded-3xl p-6 max-w-lg w-full space-y-4 text-xs shadow-2xl max-h-[85vh] overflow-y-auto">
             <div className="flex justify-between items-center pb-2 border-b border-slate-100">
               <h3 className="font-heading font-black text-lg text-[#14213D]">{selectedUserDetail.user.name}</h3>
-              <button onClick={() => setSelectedUserDetail(null)}><X className="w-5 h-5" /></button>
+              <button type="button" onClick={() => setSelectedUserDetail(null)}><X className="w-5 h-5" /></button>
             </div>
             <p><strong>Email:</strong> {selectedUserDetail.user.email} • <strong>Phone:</strong> {selectedUserDetail.user.phone || '-'}</p>
             <p><strong>Role:</strong> {selectedUserDetail.user.role} • <strong>Joined:</strong> {new Date(selectedUserDetail.user.createdAt).toLocaleString()}</p>
@@ -1004,7 +1309,7 @@ export default function SuperAdminDashboard() {
           <div className="bg-white rounded-3xl p-6 max-w-lg w-full space-y-3 text-xs shadow-2xl max-h-[85vh] overflow-y-auto">
             <div className="flex justify-between items-center pb-2 border-b border-slate-100">
               <h3 className="font-heading font-black text-lg text-[#14213D]">Order #{selectedOrderDetail.order.id}</h3>
-              <button onClick={() => setSelectedOrderDetail(null)}><X className="w-5 h-5" /></button>
+              <button type="button" onClick={() => setSelectedOrderDetail(null)}><X className="w-5 h-5" /></button>
             </div>
             <p><strong>Customer:</strong> {selectedOrderDetail.order.customer.name} ({selectedOrderDetail.order.customer.email})</p>
             <p><strong>Delivery:</strong> {selectedOrderDetail.order.deliveryAddress}</p>

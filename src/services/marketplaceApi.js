@@ -347,6 +347,42 @@ export const marketplaceApi = {
     ).toString();
     return apiRequest(`/super-admin/service-bookings${qs ? `?${qs}` : ''}`);
   },
+  getSuperAdminDbMeta: () => apiRequest('/super-admin/db/meta'),
+  getSuperAdminAllRecords: (params = {}) => {
+    const qs = new URLSearchParams(
+      Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== '')
+    ).toString();
+    return apiRequest(`/super-admin/db/all${qs ? `?${qs}` : ''}`);
+  },
+  getSuperAdminProductDetail: (id) => apiRequest(`/super-admin/products/${encodeURIComponent(id)}`),
+  updateSuperAdminProduct: (id, formDataOrPayload) =>
+    apiRequest(`/super-admin/products/${encodeURIComponent(id)}`, { method: 'PATCH', body: formDataOrPayload }),
+  getSuperAdminGarages: (params = {}) => {
+    const qs = new URLSearchParams(
+      Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== '')
+    ).toString();
+    return apiRequest(`/super-admin/garages${qs ? `?${qs}` : ''}`);
+  },
+  getSuperAdminGarageDetail: (id) => apiRequest(`/super-admin/garages/${encodeURIComponent(id)}`),
+  updateSuperAdminGarage: (id, formDataOrPayload) =>
+    apiRequest(`/super-admin/garages/${encodeURIComponent(id)}`, { method: 'PATCH', body: formDataOrPayload }),
+  getSuperAdminMechanics: (params = {}) => {
+    const qs = new URLSearchParams(
+      Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== '')
+    ).toString();
+    return apiRequest(`/super-admin/mechanics${qs ? `?${qs}` : ''}`);
+  },
+  getSuperAdminMechanicDetail: (id) => apiRequest(`/super-admin/mechanics/${encodeURIComponent(id)}`),
+  updateSuperAdminMechanic: (id, formDataOrPayload) =>
+    apiRequest(`/super-admin/mechanics/${encodeURIComponent(id)}`, { method: 'PATCH', body: formDataOrPayload }),
+  getSuperAdminMerchants: (params = {}) => {
+    const qs = new URLSearchParams(
+      Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== '')
+    ).toString();
+    return apiRequest(`/super-admin/merchants${qs ? `?${qs}` : ''}`);
+  },
+  updateSuperAdminMerchant: (id, payload) =>
+    apiRequest(`/super-admin/merchants/${encodeURIComponent(id)}`, { method: 'PATCH', body: payload }),
 
   // --- Phase 6: Repair Management, Job Cards, Estimates, Invoices, Warranties & Vehicle History ---
   getRepairJobs: (params = {}) => {

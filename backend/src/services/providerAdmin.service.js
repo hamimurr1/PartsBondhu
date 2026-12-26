@@ -176,11 +176,20 @@ export async function updateGarageVerificationAdmin(
   await pool.query(
     `UPDATE garages
      SET verification_status = ?,
+         is_active = CASE WHEN ? = 'approved' THEN 1 WHEN ? = 'suspended' THEN 0 ELSE is_active END,
          verification_notes = ?,
          verified_by = ?,
          verified_at = CASE WHEN ? = 'approved' THEN NOW() ELSE verified_at END
      WHERE id = ?`,
-    [nextStatus, notes ? String(notes).trim().slice(0, 500) : garage.verification_notes, actorUserId, nextStatus, garageId]
+    [
+      nextStatus,
+      nextStatus,
+      nextStatus,
+      notes ? String(notes).trim().slice(0, 500) : garage.verification_notes,
+      actorUserId,
+      nextStatus,
+      garageId,
+    ]
   );
 
   if (nextStatus === 'approved') {
@@ -233,11 +242,19 @@ export async function updateMechanicVerificationAdmin(
   await pool.query(
     `UPDATE mechanics
      SET verification_status = ?,
+         is_available = CASE WHEN ? = 'suspended' THEN 0 ELSE is_available END,
          verification_notes = ?,
          verified_by = ?,
          verified_at = CASE WHEN ? = 'approved' THEN NOW() ELSE verified_at END
      WHERE id = ?`,
-    [nextStatus, notes ? String(notes).trim().slice(0, 500) : mech.verification_notes, actorUserId, nextStatus, mechanicId]
+    [
+      nextStatus,
+      nextStatus,
+      notes ? String(notes).trim().slice(0, 500) : mech.verification_notes,
+      actorUserId,
+      nextStatus,
+      mechanicId,
+    ]
   );
 
   if (nextStatus === 'approved') {

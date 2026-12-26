@@ -41,13 +41,14 @@ const createInitialSession = (idSuffix = Date.now()) => ({
       isDemo: true,
       outcomeState: 'greeting',
       textBn:
-        'আসসালামু আলাইকুম! আমি **মেকু (Meku)** — PartsBondhu-এর AI মেকানিক। আপনার গাড়ি বা বাইকের কোন পার্টসটি খুঁজে দিচ্ছি?',
+        'আসসালামু আলাইকুম! আমি **মেকু (Meku)** — PartsBondhu-এর বাংলা/ইংরেজি অটোমোটিভ AI অ্যাসিস্ট্যান্ট। গাড়ি বা বাইকের যেকোনো সমস্যা (যেমন স্টার্ট না নেওয়া, ইঞ্জিন গরম, ব্রেক বা চেইন শব্দ), স্পেয়ার পার্টস বা নিকটবর্তী গ্যারেজ খুঁজতে জিজ্ঞাসা করুন।',
       textEn:
-        "Hello! I'm **Meku**, your PartsBondhu mechanic. What car, bike, or machine part are you looking for today?",
+        "Hello! I'm **Meku**, your PartsBondhu automotive troubleshooting assistant. Ask me about car or motorcycle issues (won't start, overheating, brake/chain noise), spare parts compatibility, or nearby garages and mechanics.",
       quickReplies: [
-        'Yamaha FZ er brake pad lagbe.',
-        'আমার Toyota Axio 2015 এর brake pad লাগবে।',
-        'What is the difference between OEM and aftermarket parts?',
+        'Amar gari start hocche na.',
+        'গাড়ি গরম হয়ে যাচ্ছে।',
+        'My bike is making noise near the chain.',
+        'Amar car er jonno brake pad lagbe.',
       ],
       recommendedProducts: [],
       suggestedActions: [],
@@ -196,7 +197,9 @@ export default function AiAssistantPage() {
   };
 
   const triggerSpeechAndOutcome = (reply, isBn) => {
-    const spokenText = isBn && reply.textBn ? reply.textBn : (reply.textEn || reply.text);
+    const spokenText = isBn
+      ? (reply.spokenTextBn || reply.textBn || reply.textEn || reply.text)
+      : (reply.spokenTextEn || reply.textEn || reply.textBn || reply.text);
     const targetOutcome =
       reply.outcomeState === 'success'
         ? 'success'
@@ -217,17 +220,25 @@ export default function AiAssistantPage() {
         if (hasAudio) {
           setIsAudioSpeaking(true);
           setMekuState('speaking');
-          setLastVoiceNote(voiceId ? `${voiceId} (${lang || (isBn ? 'bn-BD' : 'en')})` : '');
+          setLastVoiceNote(voiceId ? `Speaking: ${voiceId} (${lang || (isBn ? 'bn-BD' : 'en')})` : 'Speaking...');
         }
       },
       onEnd: ({ reason } = {}) => {
         setIsAudioSpeaking(false);
-        if (reason === 'only-bn-in-available-not-bd' || reason === 'no-bn-bd-voice-installed') {
+        if (reason === 'autoplay-blocked') {
           setLastVoiceNote(
-            mekuLang === 'bn'
-              ? 'ব্রাউজারে bn-BD বাংলা ভয়েস নেই — টেক্সট মোড চালু আছে'
-              : 'No bn-BD OS voice installed — configure Azure bn-BD-PradeepNeural proxy'
+            isBn
+              ? 'ব্রাউজার অটোপ্লে ব্লক করেছে — মেকুর উত্তর শুনতে Replay বাটনে ক্লিক করুন।'
+              : 'Browser blocked autoplay audio — tap Replay to hear Meku speak.'
           );
+        } else if (reason === 'only-bn-in-available-not-bd' || reason === 'no-bn-bd-voice-installed') {
+          setLastVoiceNote(
+            isBn
+              ? 'ব্রাউজারে bn-BD বাংলা ভয়েস নেই — ব্যাকএন্ড bn-BD-PradeepNeural সংযুক্ত না থাকলে টেক্সট মোড চলবে।'
+              : 'No bn-BD OS voice installed — configure backend bn-BD-PradeepNeural TTS.'
+          );
+        } else if (reason === 'interrupted') {
+          setLastVoiceNote(isBn ? 'ভয়েস থামানো হয়েছে।' : 'Speech stopped.');
         }
         setMekuState(targetOutcome);
         scheduleReturnToIdle(6500);
@@ -238,8 +249,10 @@ export default function AiAssistantPage() {
   const handleReplayResponse = () => {
     if (!latestAiMessage) return;
     interruptMekuSpeech();
-    const text = mekuLang === 'bn' && latestAiMessage.textBn ? latestAiMessage.textBn : (latestAiMessage.textEn || latestAiMessage.text);
-    const isBn = mekuLang === 'bn' && Boolean(latestAiMessage.textBn);
+    const isBn = mekuLang === 'bn' && Boolean(latestAiMessage.textBn || latestAiMessage.spokenTextBn);
+    const text = isBn
+      ? (latestAiMessage.spokenTextBn || latestAiMessage.textBn)
+      : (latestAiMessage.spokenTextEn || latestAiMessage.textEn || latestAiMessage.text);
     cancelSpeechRef.current = speakWithMeku({
       text,
       isBangla: isBn,
@@ -247,16 +260,22 @@ export default function AiAssistantPage() {
         if (hasAudio) {
           setIsAudioSpeaking(true);
           setMekuState('speaking');
-          setLastVoiceNote(voiceId ? `Active Audio: ${voiceId} (${lang || (isBn ? 'bn-BD' : 'en')})` : '');
+          setLastVoiceNote(voiceId ? `Playing: ${voiceId} (${lang || (isBn ? 'bn-BD' : 'en')})` : 'Playing...');
         }
       },
       onEnd: ({ reason, hasAudio } = {}) => {
         setIsAudioSpeaking(false);
-        if (!hasAudio || reason === 'only-bn-in-available-not-bd' || reason === 'no-bn-bd-voice-installed') {
+        if (reason === 'autoplay-blocked') {
           setLastVoiceNote(
             mekuLang === 'bn'
-              ? 'ব্রাউজারে bn-BD বাংলা ভয়েস নেই — Azure bn-BD-PradeepNeural ব্যাকএন্ড কনফিগারযোগ্য'
-              : 'No OS voice audio played in this environment — text response active'
+              ? 'অডিও প্লে করতে আবার Replay চাপুন।'
+              : 'Tap Replay again to allow browser audio playback.'
+          );
+        } else if (!hasAudio && (reason === 'only-bn-in-available-not-bd' || reason === 'no-bn-bd-voice-installed')) {
+          setLastVoiceNote(
+            mekuLang === 'bn'
+              ? 'ব্রাউজারে bn-BD বাংলা ভয়েস নেই — ব্যাকএন্ড bn-BD-PradeepNeural সার্ভার চালু করুন।'
+              : 'No bn-BD voice available — ensure backend edge-neural TTS server is running.'
           );
         }
         setMekuState('idle');
@@ -407,12 +426,14 @@ export default function AiAssistantPage() {
 
   const mekuBubbleText =
     mekuState === 'searching' || mekuState === 'thinking'
-      ? (mekuLang === 'bn' ? 'একটু অপেক্ষা করুন, আমি ডেমো ক্যাটালগে আপনার পার্টস খুঁজছি...' : 'Checking the demo catalog for matching parts...')
+      ? (mekuLang === 'bn' ? 'একটু অপেক্ষা করুন, আপনার গাড়ির সমস্যা ও ডাটাবেজ তথ্য যাচাই করছি...' : 'Analyzing your vehicle symptom and checking PartsBondhu data...')
       : mekuState === 'listening'
-        ? (mekuLang === 'bn' ? 'আমি শুনছি! আপনার গাড়ি বা বাইকের পার্টস সম্পর্কে বলুন...' : 'Listening! Tell me which vehicle or bike part you need...')
-        : (mekuLang === 'bn' && latestAiMessage?.textBn
-            ? latestAiMessage.textBn
-            : latestAiMessage?.textEn || "Hello! I'm Meku, your PartsBondhu mechanic.");
+        ? (mekuLang === 'bn' ? 'আমি শুনছি! আপনার গাড়ি বা বাইকের সমস্যা বা প্রয়োজনীয় পার্টস সম্পর্কে বলুন...' : 'Listening! Describe your vehicle issue or part need...')
+        : (mekuLang === 'bn' && latestAiMessage?.spokenTextBn
+            ? latestAiMessage.spokenTextBn
+            : mekuLang === 'bn' && latestAiMessage?.textBn
+              ? latestAiMessage.textBn
+              : latestAiMessage?.spokenTextEn || latestAiMessage?.textEn || "Hello! I'm Meku, your PartsBondhu automotive assistant.");
 
   const stateMeta = MEKU_STATES[mekuState] || MEKU_STATES.idle;
   const activeInquiry = activeSession.inquiryState || EMPTY_INQUIRY;
@@ -619,9 +640,13 @@ export default function AiAssistantPage() {
             <span className="flex items-center gap-1.5">
               <ShieldCheck className="w-3.5 h-3.5 text-[#C92A2A] shrink-0" />
               <span>
-                {mekuLang === 'bn'
-                  ? 'ডেমো ক্যাটালগ ভিত্তিক • আপনার অনুমতি ছাড়া কোনো অর্ডার বা পেমেন্ট হবে না'
-                  : 'Demo Catalog Inventory • Explicit confirmation required before cart or checkout'}
+                {catalogSource === 'mysql-database'
+                  ? (mekuLang === 'bn'
+                      ? 'লাইভ MySQL ডাটাবেজ ও সেফটি-ফার্স্ট অটোমোটিভ গাইড • অনুমান ছাড়া ডায়াগনোসিস'
+                      : 'Live MySQL Grounded • Safety-first automotive guidance & sequential voice')
+                  : (mekuLang === 'bn'
+                      ? 'ডেমো ক্যাটালগ ভিত্তিক • আপনার অনুমতি ছাড়া কোনো অর্ডার হবে না'
+                      : 'Demo Fallback Active • Explicit confirmation required before cart')}
               </span>
             </span>
             <Link to="/rare-parts-request" className="text-[#C92A2A] font-semibold hover:underline">
@@ -655,16 +680,20 @@ export default function AiAssistantPage() {
                           : 'bg-white text-[#182235] rounded-tl-none border border-[#AEBBCB]/40'
                       }`}
                     >
-                      {!isUser && msg.isDemo && (
+                      {!isUser && (
                         <div className="flex items-center justify-between gap-2 pb-1.5 mb-2 border-b border-[#AEBBCB]/25 text-[10px] font-mono">
-                          <span className="font-bold text-[#14213D] uppercase">Meku • Demo Catalog</span>
+                          <span className="font-bold text-[#14213D] uppercase">
+                            {msg.source === 'mysql-database' ? 'Meku • Live Database' : msg.isDemo ? 'Meku • Demo' : 'Meku • Automotive AI'}
+                          </span>
                           <div className="flex items-center gap-2">
                             <button
                               type="button"
                               onClick={() => {
                                 interruptMekuSpeech();
-                                const txt = mekuLang === 'bn' && msg.textBn ? msg.textBn : (msg.textEn || msg.text);
-                                const isBn = mekuLang === 'bn' && Boolean(msg.textBn);
+                                const isBn = mekuLang === 'bn' && Boolean(msg.spokenTextBn || msg.textBn);
+                                const txt = isBn
+                                  ? (msg.spokenTextBn || msg.textBn)
+                                  : (msg.spokenTextEn || msg.textEn || msg.text);
                                 cancelSpeechRef.current = speakWithMeku({
                                   text: txt,
                                   isBangla: isBn,
@@ -672,16 +701,16 @@ export default function AiAssistantPage() {
                                     if (hasAudio) {
                                       setIsAudioSpeaking(true);
                                       setMekuState('speaking');
-                                      setLastVoiceNote(voiceId ? `${voiceId} (${lang})` : '');
+                                      setLastVoiceNote(voiceId ? `Playing: ${voiceId} (${lang})` : 'Playing...');
                                     }
                                   },
                                   onEnd: ({ reason } = {}) => {
                                     setIsAudioSpeaking(false);
-                                    if (reason === 'only-bn-in-available-not-bd' || reason === 'no-bn-bd-voice-installed') {
+                                    if (reason === 'autoplay-blocked') {
                                       setLastVoiceNote(
                                         mekuLang === 'bn'
-                                          ? 'ব্রাউজারে bn-BD বাংলা ভয়েস নেই — Azure bn-BD-PradeepNeural ব্যাকএন্ড কনফিগারযোগ্য'
-                                          : 'No bn-BD OS voice installed — configure Azure bn-BD-PradeepNeural backend TTS'
+                                          ? 'অডিও প্লে করতে আবার Replay চাপুন।'
+                                          : 'Tap Replay to enable audio playback.'
                                       );
                                     }
                                     setMekuState('idle');
@@ -689,12 +718,11 @@ export default function AiAssistantPage() {
                                 });
                               }}
                               className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#F3F5F8] hover:bg-[#14213D] hover:text-white text-[#14213D] transition-colors"
-                              title="Replay speech"
+                              title="Play / Replay spoken answer"
                             >
                               <Volume2 className="w-3 h-3" />
-                              <span>Replay</span>
+                              <span>{mekuLang === 'bn' ? 'শুনুন' : 'Play'}</span>
                             </button>
-                            <span className="text-[#5A667A]">Frontend Demo</span>
                           </div>
                         </div>
                       )}
@@ -766,11 +794,18 @@ export default function AiAssistantPage() {
                             to={`/garages/${g.id}`}
                             className="block p-3.5 rounded-2xl bg-white border border-[#AEBBCB]/40 hover:border-[#C92A2A] transition-colors text-xs"
                           >
-                            <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center justify-between gap-2 flex-wrap">
                               <span className="font-bold text-[#14213D]">{g.name}</span>
-                              <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-bold text-[10px]">
-                                Verified Garage
-                              </span>
+                              <div className="flex items-center gap-1.5">
+                                {g.isDemo && (
+                                  <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 font-black text-[9px]">
+                                    DEMO
+                                  </span>
+                                )}
+                                <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-bold text-[10px]">
+                                  Verified Garage
+                                </span>
+                              </div>
                             </div>
                             <p className="text-[11px] text-slate-500 mt-1">
                               {g.area}, {g.city} • {g.contactPhone}
@@ -783,11 +818,18 @@ export default function AiAssistantPage() {
                             to={`/mechanics/${m.id}`}
                             className="block p-3.5 rounded-2xl bg-white border border-[#AEBBCB]/40 hover:border-[#C92A2A] transition-colors text-xs"
                           >
-                            <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center justify-between gap-2 flex-wrap">
                               <span className="font-bold text-[#14213D]">{m.fullName}</span>
-                              <span className="px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 font-bold text-[10px]">
-                                Verified Mechanic ({m.experienceYears} yrs)
-                              </span>
+                              <div className="flex items-center gap-1.5">
+                                {m.isDemo && (
+                                  <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 font-black text-[9px]">
+                                    DEMO
+                                  </span>
+                                )}
+                                <span className="px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 font-bold text-[10px]">
+                                  Verified Mechanic ({m.experienceYears} yrs)
+                                </span>
+                              </div>
                             </div>
                             <p className="text-[11px] text-slate-500 mt-1">
                               {m.area}, {m.city} • {m.phone}
@@ -835,7 +877,7 @@ export default function AiAssistantPage() {
                     ))}
                   </div>
                   <span className="text-xs text-[#5A667A] font-medium">
-                    {mekuLang === 'bn' ? 'মেকু ডেমো ক্যাটালগে খুঁজছে...' : 'Meku is searching the demo catalog...'}
+                    {mekuLang === 'bn' ? 'মেকু সমস্যা বিশ্লেষণ ও ডাটাবেজ খুঁজছে...' : 'Meku is analyzing your question & checking database...'}
                   </span>
                 </div>
               </div>
@@ -972,7 +1014,9 @@ export default function AiAssistantPage() {
             </form>
 
             <p className="text-[10px] text-center text-[#5A667A]">
-              Meku AI Mechanic (Frontend Demo) • Uses demo catalog data; live warehouse stock & vision recognition await backend API.
+              {catalogSource === 'mysql-database'
+                ? 'Meku Automotive Assistant · Connected to Live MySQL · Sequential voice (bn-BD-PradeepNeural / en-IN-PrabhatNeural)'
+                : 'Meku Automotive Assistant · Demo fallback active · Sequential voice mode'}
             </p>
           </div>
         </section>

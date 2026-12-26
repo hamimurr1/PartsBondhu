@@ -3,9 +3,13 @@ import cors from 'cors';
 import helmet from 'helmet';
 import morgan from 'morgan';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { env } from './config/env.js';
 import apiV1Routes from './routes/index.js';
 import { errorHandler, notFoundHandler } from './middleware/error.middleware.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const BACKEND_ROOT = path.resolve(__dirname, '..');
 
 export function createApp() {
   const app = express();
@@ -36,7 +40,7 @@ export function createApp() {
   app.use(express.json({ limit: '2mb' }));
   app.use(express.urlencoded({ extended: true }));
 
-  app.use('/uploads', express.static(path.resolve(process.cwd(), env.uploadDir)));
+  app.use('/uploads', express.static(path.resolve(BACKEND_ROOT, env.uploadDir)));
 
   app.get('/', (_req, res) => {
     res.json({

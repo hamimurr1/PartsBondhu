@@ -231,7 +231,7 @@ export async function resetPasswordWithToken({ token, newPassword }, { ipAddress
     }
 
     const passwordHash = await bcrypt.hash(newPassword, 10);
-    await conn.query('UPDATE users SET password_hash = ?, password_changed_at = NOW() WHERE id = ?', [
+    await conn.query('UPDATE users SET password_hash = ?, password_changed_at = NOW(), must_change_password = 0 WHERE id = ?', [
       passwordHash,
       resetRow.user_id,
     ]);
@@ -271,7 +271,10 @@ export async function changePasswordForUser(userId, { currentPassword, newPasswo
   }
 
   const nextHash = await bcrypt.hash(newPassword, 10);
-  await pool.query('UPDATE users SET password_hash = ?, password_changed_at = NOW() WHERE id = ?', [nextHash, userId]);
+  await pool.query(
+    'UPDATE users SET password_hash = ?, password_changed_at = NOW(), must_change_password = 0 WHERE id = ?',
+    [nextHash, userId]
+  );
 
   await logAuditAction({
     actorUserId: userId,
@@ -282,5 +285,6 @@ export async function changePasswordForUser(userId, { currentPassword, newPasswo
     ipAddress,
   });
 
-  return { changed: true };
+  const updatedUser = await findUserById(userId);
+  return { changed: true, user: updatedUser };
 }

@@ -1,6 +1,8 @@
 import crypto from 'node:crypto';
+import path from 'node:path';
 import bcrypt from 'bcryptjs';
 import { fileURLToPath } from 'node:url';
+import '../config/env.js';
 import { pool } from '../config/db.js';
 import { logAuditAction } from '../services/audit.service.js';
 
@@ -15,6 +17,32 @@ export function normalizePhoneDigits(phone) {
   return digits;
 }
 
+export function parseBootstrapCliArgs(argv = process.argv.slice(2)) {
+  const opts = {};
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = String(argv[i] || '');
+    if (arg === '--must-change-password' || arg === '--temporary') {
+      opts.mustChangePassword = true;
+      continue;
+    }
+    if (!arg.startsWith('--')) continue;
+    const eqIdx = arg.indexOf('=');
+    const key = (eqIdx !== -1 ? arg.slice(2, eqIdx) : arg.slice(2)).trim().toLowerCase();
+    const val = eqIdx !== -1 ? arg.slice(eqIdx + 1) : argv[i + 1];
+    if (eqIdx === -1 && val !== undefined && !String(val).startsWith('--')) {
+      i += 1;
+    }
+    if (key === 'email') opts.email = val;
+    else if (key === 'name') opts.name = val;
+    else if (key === 'password') opts.password = val;
+    else if (key === 'phone') opts.phone = val;
+    else if (key === 'must-change-password' || key === 'temporary') {
+      opts.mustChangePassword = String(val).toLowerCase() !== 'false';
+    }
+  }
+  return opts;
+}
+
 /**
  * Owner-controlled Super Admin Bootstrap:
  * Never hardcodes credentials in source code or public APIs.
@@ -25,15 +53,21 @@ export async function bootstrapSuperAdminAccount({
   email = process.env.SUPER_ADMIN_EMAIL,
   phone = process.env.SUPER_ADMIN_PHONE || null,
   password = process.env.SUPER_ADMIN_BOOTSTRAP_PASSWORD,
+  mustChangePassword = false,
 } = {}) {
   const cleanEmail = String(email || '').trim().toLowerCase();
+  const cleanName = String(name || 'PartsBondhu Owner').trim();
   const cleanPassword = String(password || '');
+  const requireChange = Boolean(mustChangePassword);
 
   if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
     throw new Error('SUPER_ADMIN_EMAIL is required and must be a valid email address.');
   }
-  if (cleanPassword.length < 10) {
-    throw new Error('SUPER_ADMIN_BOOTSTRAP_PASSWORD must be at least 10 characters long.');
+  const minLength = requireChange ? 6 : 10;
+  if (cleanPassword.length < minLength) {
+    throw new Error(
+      `Super Admin bootstrap password must be at least ${minLength} characters long.`
+    );
   }
 
   const passwordHash = await bcrypt.hash(cleanPassword, 12);
@@ -43,33 +77,45 @@ export async function bootstrapSuperAdminAccount({
   try {
     await conn.beginTransaction();
 
-    const [[existing]] = await conn.query('SELECT id, role FROM users WHERE email = ? LIMIT 1', [cleanEmail]);
+    const [[existing]] = await conn.query(
+      'SELECT id, name, role, phone, normalized_phone, is_active FROM users WHERE email = ? LIMIT 1',
+      [cleanEmail]
+    );
     let userId;
 
     if (existing) {
       userId = existing.id;
       await conn.query(
         `UPDATE users
-         SET name = ?, phone = COALESCE(?, phone), normalized_phone = COALESCE(?, normalized_phone),
-             password_hash = ?, role = 'super_admin', is_verified = 1, is_active = 1,
-             password_changed_at = NOW()
+         SET name = COALESCE(NULLIF(?, ''), name),
+             phone = COALESCE(?, phone),
+             normalized_phone = COALESCE(?, normalized_phone),
+             password_hash = ?,
+             role = 'super_admin',
+             is_verified = 1,
+             is_active = 1,
+             suspended_reason = NULL,
+             suspended_at = NULL,
+             must_change_password = ?,
+             password_changed_at = ${requireChange ? 'NULL' : 'NOW()'}
          WHERE id = ?`,
-        [name.trim(), phone, normPhone, passwordHash, userId]
+        [cleanName, phone, normPhone, passwordHash, requireChange ? 1 : 0, userId]
       );
     } else {
       userId = `sadmin-${crypto.randomInt(1000, 9999)}-${Date.now().toString().slice(-4)}`;
       await conn.query(
         `INSERT INTO users
-          (id, name, email, phone, normalized_phone, password_hash, role, avatar_url, location, is_verified, is_active, password_changed_at)
-         VALUES (?, ?, ?, ?, ?, ?, 'super_admin', ?, 'Dhaka Headquarters', 1, 1, NOW())`,
+          (id, name, email, phone, normalized_phone, password_hash, role, avatar_url, location, is_verified, is_active, must_change_password, password_changed_at)
+         VALUES (?, ?, ?, ?, ?, ?, 'super_admin', ?, 'Dhaka Headquarters', 1, 1, ?, ${requireChange ? 'NULL' : 'NOW()'})`,
         [
           userId,
-          name.trim(),
+          cleanName,
           cleanEmail,
           phone,
           normPhone,
           passwordHash,
           'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80',
+          requireChange ? 1 : 0,
         ]
       );
       await conn.query(
@@ -86,13 +132,25 @@ export async function bootstrapSuperAdminAccount({
         action: 'SUPER_ADMIN_BOOTSTRAPPED',
         entityType: 'user',
         entityId: userId,
-        details: { email: cleanEmail, updatedExisting: Boolean(existing) },
+        details: {
+          email: cleanEmail,
+          updatedExisting: Boolean(existing),
+          previousRole: existing?.role || null,
+          mustChangePassword: requireChange,
+        },
       },
       conn
     );
 
     await conn.commit();
-    return { id: userId, email: cleanEmail, role: 'super_admin' };
+    return {
+      id: userId,
+      email: cleanEmail,
+      name: cleanName,
+      role: 'super_admin',
+      mustChangePassword: requireChange,
+      updatedExisting: Boolean(existing),
+    };
   } catch (err) {
     await conn.rollback();
     throw err;
@@ -101,14 +159,22 @@ export async function bootstrapSuperAdminAccount({
   }
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  bootstrapSuperAdminAccount()
-    .then((res) => {
-      console.log(`[bootstrap] Super Admin ready: ${res.email} (${res.id})`);
+if (
+  process.argv[1] &&
+  path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))
+) {
+  const cliOpts = parseBootstrapCliArgs();
+  bootstrapSuperAdminAccount(cliOpts)
+    .then(async (res) => {
+      console.log(
+        `[bootstrap] Super Admin ready: ${res.email} (${res.id}) [role=${res.role}, mustChangePassword=${res.mustChangePassword}]`
+      );
+      await pool.end().catch(() => {});
       process.exit(0);
     })
-    .catch((err) => {
+    .catch(async (err) => {
       console.error(`[bootstrap] Failed: ${err.message}`);
+      await pool.end().catch(() => {});
       process.exit(1);
     });
 }

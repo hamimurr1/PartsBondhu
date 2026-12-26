@@ -43,29 +43,34 @@ export const AI_BACKEND_CAPABILITIES = [
 
 export const AI_SUGGESTED_PROMPTS = [
   {
-    id: 'sug-fz',
+    id: 'sug-start',
     lang: 'bn',
-    text: 'Yamaha FZ er brake pad lagbe.',
+    text: 'Amar gari start hocche na.',
   },
   {
-    id: 'sug-axio',
+    id: 'sug-heat',
     lang: 'bn',
-    text: 'আমার Toyota Axio 2015 এর brake pad লাগবে।',
+    text: 'গাড়ি গরম হয়ে যাচ্ছে।',
   },
   {
-    id: 'sug-shine',
+    id: 'sug-chain',
+    lang: 'en',
+    text: 'My bike is making noise near the chain.',
+  },
+  {
+    id: 'sug-brakepad',
     lang: 'bn',
-    text: 'Honda CB Shine-এর chain sprocket কোথায় পাব?',
+    text: 'Amar car er jonno brake pad lagbe.',
+  },
+  {
+    id: 'sug-ac',
+    lang: 'bn',
+    text: 'গাড়ির AC ঠান্ডা করছে না',
   },
   {
     id: 'sug-oem',
     lang: 'en',
     text: 'What is the difference between OEM and aftermarket parts?',
-  },
-  {
-    id: 'sug-vision',
-    lang: 'bn',
-    text: 'আমার কাছে পার্টসের ছবি আছে, চিনতে সাহায্য করবেন?',
   },
 ];
 
@@ -81,6 +86,9 @@ export const EMPTY_INQUIRY = {
   condition: '', // 'new' | 'used' | 'any'
   budget: '',
   location: '',
+  activeTopicId: '',
+  symptomSeverity: '',
+  lastIntent: '',
 };
 
 /**
@@ -357,7 +365,16 @@ export function speakWithMeku({ text, isBangla = true, onStart, onEnd }) {
           onEnd?.({ hasAudio: false, reason: 'audio-playback-error' });
         };
 
-        await audio.play();
+        audio.play().catch((playErr) => {
+          URL.revokeObjectURL(url);
+          activeAudioElement = null;
+          if (controller.signal.aborted) return;
+          if (playErr?.name === 'NotAllowedError') {
+            onEnd?.({ hasAudio: false, reason: 'autoplay-blocked', provider: 'edge-neural', voiceId: usedVoice, lang: usedLocale });
+            return;
+          }
+          onEnd?.({ hasAudio: false, reason: 'audio-playback-error', provider: 'edge-neural', voiceId: usedVoice, lang: usedLocale });
+        });
       })
       .catch((err) => {
         if (controller.signal.aborted || err?.name === 'AbortError') return;

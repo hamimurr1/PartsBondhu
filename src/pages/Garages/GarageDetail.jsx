@@ -76,6 +76,11 @@ export default function GarageDetailPage() {
                         <ShieldCheck className="w-3 h-3" /> Verified Workshop
                       </span>
                     )}
+                    {garage.isDemo && (
+                      <span className="px-2.5 py-0.5 rounded-full bg-amber-400 text-[#14213D] text-[10px] font-black uppercase">
+                        DEMO / SAMPLE
+                      </span>
+                    )}
                   </div>
                   <p className="text-xs text-[#AEBBCB] flex items-center gap-1.5 mt-1">
                     <MapPin className="w-3.5 h-3.5 text-[#C92A2A]" />

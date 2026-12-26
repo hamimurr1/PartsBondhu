@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import Breadcrumbs from '../../components/common/Breadcrumbs';
 import ProductCard from '../../components/products/ProductCard';
+import CategoryMechanicalVisualizer from '../../components/products/CategoryMechanicalVisualizer';
 import { useMarketplace } from '../../context/MarketplaceContext';
 import { useAuth } from '../../context/AuthContext';
 import { marketplaceApi } from '../../services/marketplaceApi';
@@ -74,6 +75,8 @@ export default function ProductDetailsPage() {
 
   const wishlisted = isWishlisted(product.id);
   const isUsed = product.condition === 'used';
+  const outOfStock = !product.inStock || Number(product.stockCount ?? 0) <= 0;
+  const maxQty = Math.max(1, Number(product.stockCount ?? 1));
 
   // Related products from same category or brand
   const relatedProducts = products
@@ -86,6 +89,7 @@ export default function ProductDetailsPage() {
   };
 
   const handleBuyNow = () => {
+    if (outOfStock) return;
     addToCart(product, quantity);
     navigate('/checkout');
   };
@@ -164,6 +168,9 @@ export default function ProductDetailsPage() {
             </div>
           )}
 
+          {/* Category-Specific Mechanical Presentation Animation */}
+          <CategoryMechanicalVisualizer categoryId={product.subsystem} />
+
           {/* Trust Guarantees */}
           <div className="grid grid-cols-2 gap-3 pt-2">
             <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center gap-2.5 text-xs text-slate-700">
@@ -233,9 +240,9 @@ export default function ProductDetailsPage() {
 
             <span className="text-slate-300">•</span>
 
-            <div className="flex items-center gap-1 text-emerald-600 font-bold">
-              <CheckCircle className="w-3.5 h-3.5" />
-              <span>In Stock ({product.stockCount} units available)</span>
+            <div className={`flex items-center gap-1 font-bold ${outOfStock ? 'text-rose-600' : 'text-emerald-600'}`}>
+              {outOfStock ? <AlertCircle className="w-3.5 h-3.5" /> : <CheckCircle className="w-3.5 h-3.5" />}
+              <span>{outOfStock ? 'Out of Stock' : `In Stock (${product.stockCount} units available)`}</span>
             </div>
           </div>
 
@@ -312,35 +319,43 @@ export default function ProductDetailsPage() {
               <div className="flex items-center border border-slate-200 rounded-xl bg-slate-50 p-1">
                 <button
                   onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                  className="w-8 h-8 rounded-lg bg-white shadow-sm flex items-center justify-center font-bold text-slate-700 hover:bg-slate-100"
+                  disabled={outOfStock}
+                  className="w-8 h-8 rounded-lg bg-white shadow-sm flex items-center justify-center font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-40"
                 >
                   -
                 </button>
                 <span className="w-12 text-center text-sm font-bold text-slate-900">
-                  {quantity}
+                  {outOfStock ? 0 : quantity}
                 </span>
                 <button
-                  onClick={() => setQuantity((q) => q + 1)}
-                  className="w-8 h-8 rounded-lg bg-white shadow-sm flex items-center justify-center font-bold text-slate-700 hover:bg-slate-100"
+                  onClick={() => setQuantity((q) => Math.min(maxQty, q + 1))}
+                  disabled={outOfStock || quantity >= maxQty}
+                  className="w-8 h-8 rounded-lg bg-white shadow-sm flex items-center justify-center font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-40"
                 >
                   +
                 </button>
               </div>
 
               <button
-                onClick={() => addToCart(product, quantity)}
-                className="flex-1 flex items-center justify-center gap-2 py-3 px-6 rounded-xl bg-brand-orange hover:bg-brand-orange-hover text-white font-bold text-sm shadow-glow-orange transition-all"
+                onClick={() => !outOfStock && addToCart(product, quantity)}
+                disabled={outOfStock}
+                className={`flex-1 flex items-center justify-center gap-2 py-3 px-6 rounded-xl font-bold text-sm transition-all ${
+                  outOfStock
+                    ? 'bg-slate-200 text-slate-500 cursor-not-allowed'
+                    : 'bg-brand-orange hover:bg-brand-orange-hover text-white shadow-glow-orange'
+                }`}
               >
                 <ShoppingBag className="w-4 h-4" />
-                <span>Add to Cart</span>
+                <span>{outOfStock ? 'Out of Stock' : 'Add to Cart'}</span>
               </button>
             </div>
 
             <button
               onClick={handleBuyNow}
-              className="w-full py-3 px-6 rounded-xl bg-navy-950 hover:bg-navy-900 text-white font-bold text-sm shadow-md transition-all flex items-center justify-center gap-2"
+              disabled={outOfStock}
+              className="w-full py-3 px-6 rounded-xl bg-navy-950 hover:bg-navy-900 disabled:bg-slate-300 disabled:text-slate-500 disabled:cursor-not-allowed text-white font-bold text-sm shadow-md transition-all flex items-center justify-center gap-2"
             >
-              <span>Instant Buy with Cash on Delivery / bKash</span>
+              <span>{outOfStock ? 'Unavailable for Instant Checkout' : 'Instant Buy with Cash on Delivery / bKash'}</span>
               <ArrowRight className="w-4 h-4" />
             </button>
           </div>
@@ -435,14 +450,30 @@ export default function ProductDetailsPage() {
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  <div className="p-3 rounded-lg border border-slate-200 bg-slate-50">
-                    <span className="font-bold text-slate-900 block">{product.brand?.toUpperCase()} {product.model}</span>
-                    <span className="text-slate-500">All Bangladesh editions (2014-2026)</span>
-                  </div>
-                  <div className="p-3 rounded-lg border border-slate-200 bg-slate-50">
-                    <span className="font-bold text-slate-900 block">Subsystem: {product.subsystem}</span>
-                    <span className="text-slate-500">Mounting brackets and connectors 100% standard OEM</span>
-                  </div>
+                  {Array.isArray(product.compatibility) && product.compatibility.length > 0 ? (
+                    product.compatibility.map((c, idx) => (
+                      <div key={idx} className="p-3 rounded-lg border border-slate-200 bg-slate-50">
+                        <span className="font-bold text-slate-900 block">
+                          {(c.brand || product.brand || '').toUpperCase()} {c.model || product.model}
+                          {c.yearFrom || c.yearTo ? ` (${c.yearFrom || ''}–${c.yearTo || 'Present'})` : ''}
+                        </span>
+                        <span className="text-slate-500">
+                          {c.fitmentNotes || 'Verified direct OEM fitment'}
+                        </span>
+                      </div>
+                    ))
+                  ) : (
+                    <>
+                      <div className="p-3 rounded-lg border border-slate-200 bg-slate-50">
+                        <span className="font-bold text-slate-900 block">{product.brand?.toUpperCase()} {product.model}</span>
+                        <span className="text-slate-500">All Bangladesh editions (2010–2026)</span>
+                      </div>
+                      <div className="p-3 rounded-lg border border-slate-200 bg-slate-50">
+                        <span className="font-bold text-slate-900 block">Category: {product.categoryName || product.subsystem}</span>
+                        <span className="text-slate-500">Mounting brackets and connectors 100% standard OEM</span>
+                      </div>
+                    </>
+                  )}
                 </div>
               </div>
             )}

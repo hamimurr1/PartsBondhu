@@ -86,7 +86,9 @@ export default function AiAssistantDrawer() {
   const speakDrawerReply = (reply, targetLang = drawerLang) => {
     if (!drawerSpeechEnabled || !reply) return;
     const isBn = targetLang === 'bn';
-    const text = isBn && reply.textBn ? reply.textBn : (reply.textEn || reply.text);
+    const text = isBn
+      ? (reply.spokenTextBn || reply.textBn || reply.textEn || reply.text)
+      : (reply.spokenTextEn || reply.textEn || reply.textBn || reply.text);
     const outcome = reply.outcomeState || 'idle';
     cancelDrawerSpeechRef.current = speakWithMeku({
       text,
@@ -139,16 +141,75 @@ export default function AiAssistantDrawer() {
   };
 
   const toggleVoiceSimulation = () => {
-    if (!isRecording) {
-      setIsRecording(true);
-      setDrawerMekuState('listening');
-      setTimeout(async () => {
-        const res = await transcribeVoiceInput({ language: language || 'bn', sampleIndex: 0 });
+    const SpeechRec =
+      typeof window !== 'undefined' && (window.SpeechRecognition || window.webkitSpeechRecognition);
+
+    if (isRecording) {
+      setIsRecording(false);
+      setDrawerMekuState('idle');
+      return;
+    }
+
+    if (!SpeechRec) {
+      setInputText('');
+      setDrawerMekuState('idle');
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `voice-err-${Date.now()}`,
+          sender: 'ai',
+          outcomeState: 'not-found',
+          textBn: 'এই ব্রাউজারে ভয়েস ইনপুট সমর্থিত নয়। Chrome/Edge ব্যবহার করুন অথবা নিচে টাইপ করুন।',
+          textEn: 'Voice recognition is not supported in this browser. Use Chrome/Edge or type your question.',
+          time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        },
+      ]);
+      return;
+    }
+
+    try {
+      interruptDrawerSpeech();
+      const rec = new SpeechRec();
+      rec.lang = drawerLang === 'bn' ? 'bn-BD' : 'en-US';
+      rec.interimResults = true;
+      rec.continuous = false;
+      rec.onstart = () => {
+        setIsRecording(true);
+        setDrawerMekuState('listening');
+      };
+      rec.onresult = (event) => {
+        let txt = '';
+        for (let i = 0; i < event.results.length; i++) {
+          txt += event.results[i][0]?.transcript || '';
+        }
+        if (txt.trim()) setInputText(txt.trim());
+        if (event.results[event.results.length - 1]?.isFinal && txt.trim()) {
+          setIsRecording(false);
+          setDrawerMekuState('idle');
+          handleUserSend(txt.trim());
+        }
+      };
+      rec.onerror = (ev) => {
         setIsRecording(false);
         setDrawerMekuState('idle');
-        setInputText(res.transcript);
-      }, 1700);
-    } else {
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `voice-err-${Date.now()}`,
+            sender: 'ai',
+            outcomeState: 'not-found',
+            textBn: `ভয়েস ইনপুট নেওয়া যায়নি (${ev?.error || 'error'})। মাইক্রোফোন অনুমতি পরীক্ষা করুন অথবা টাইপ করুন।`,
+            textEn: `Voice input failed (${ev?.error || 'error'}). Check microphone permissions or type your message.`,
+            time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          },
+        ]);
+      };
+      rec.onend = () => {
+        setIsRecording(false);
+        setDrawerMekuState((cur) => (cur === 'listening' ? 'idle' : cur));
+      };
+      rec.start();
+    } catch {
       setIsRecording(false);
       setDrawerMekuState('idle');
     }

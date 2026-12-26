@@ -1,5 +1,68 @@
+import crypto from 'node:crypto';
 import { pool } from '../config/db.js';
 import { normalizePhoneDigits } from '../utils/bootstrapSuperAdmin.js';
+
+function isSameText(a, b) {
+  return String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+}
+
+const CITY_COORD_FALLBACKS = {
+  dhaka: { lat: 23.8103, lng: 90.4125 },
+  gazipur: { lat: 23.9999, lng: 90.4203 },
+  narayanganj: { lat: 23.6238, lng: 90.4996 },
+  narsingdi: { lat: 23.9209, lng: 90.7176 },
+  cumilla: { lat: 23.4607, lng: 91.1809 },
+  chattogram: { lat: 22.3569, lng: 91.7832 },
+  sylhet: { lat: 24.8949, lng: 91.8687 },
+  rajshahi: { lat: 24.3745, lng: 88.6042 },
+  bogura: { lat: 24.8465, lng: 89.3776 },
+};
+
+async function resolveLocationAndArea(conn, location, address) {
+  const parts = String(location || 'Dhaka')
+    .split(',')
+    .map((p) => p.trim())
+    .filter(Boolean);
+  const firstPart = parts[0] || 'Dhaka';
+  const secondPart = parts[1] || '';
+
+  // Support both "Dhaka" (+ optional street address) and "Uttara, Dhaka" formats
+  let cityName = firstPart;
+  let areaName = address?.trim() || secondPart || firstPart;
+
+  if (secondPart) {
+    const [[secondIsCity]] = await conn.query(
+      'SELECT city FROM service_areas WHERE is_active = 1 AND LOWER(city) = LOWER(?) LIMIT 1',
+      [secondPart]
+    );
+    if (secondIsCity) {
+      cityName = secondIsCity.city;
+      areaName = firstPart;
+    }
+  }
+
+  const [[matchedArea]] = await conn.query(
+    `SELECT id, city, area_name, latitude, longitude FROM service_areas
+     WHERE is_active = 1
+       AND (LOWER(city) = LOWER(?) OR LOWER(area_name) LIKE LOWER(?))
+     ORDER BY
+       (LOWER(city) = LOWER(?) AND LOWER(area_name) LIKE LOWER(?)) DESC,
+       (LOWER(area_name) LIKE LOWER(?)) DESC,
+       (LOWER(city) = LOWER(?)) DESC,
+       id ASC
+     LIMIT 1`,
+    [cityName, `%${areaName}%`, cityName, `%${areaName}%`, `%${areaName}%`, cityName]
+  );
+
+  const fallback = CITY_COORD_FALLBACKS[cityName.toLowerCase()] || CITY_COORD_FALLBACKS.dhaka;
+  return {
+    cityName: matchedArea && isSameText(matchedArea.city, cityName) ? matchedArea.city : cityName,
+    areaName: areaName || cityName,
+    serviceAreaId: matchedArea?.id || null,
+    latitude: matchedArea?.latitude ?? fallback.lat,
+    longitude: matchedArea?.longitude ?? fallback.lng,
+  };
+}
 
 export const DEFAULT_USER_AVATAR =
   'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=200&q=80';
@@ -29,6 +92,7 @@ export function sanitizeUser(row) {
     preferredLanguage: row.preferred_language || 'bn',
     lastLoginAt: row.last_login_at || null,
     passwordChangedAt: row.password_changed_at || null,
+    mustChangePassword: Boolean(row.must_change_password),
     createdAt: row.created_at,
   };
 }
@@ -166,44 +230,65 @@ export async function createUserWithRole({
          VALUES (?, ?, ?, ?, ?, ?, 0, 'pending', 4.5, 0)`,
         [sellerId, id, name, location.split(',')[0].trim() || 'Dhaka', address || location, phone]
       );
-    } else if (role === 'garage_owner' && shopName) {
-      const garageId = `gar-${Date.now()}`;
-      const baseSlug = `${shopName}`
+    } else if (role === 'garage_owner') {
+      const garageId = `gar-${Date.now()}-${crypto.randomInt(10, 99)}`;
+      const finalGarageName = (shopName && shopName.trim().length >= 2)
+        ? shopName.trim()
+        : `${name}'s Auto Garage`;
+      const baseSlug = `${finalGarageName}`
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/(^-|-$)/g, '')
         .slice(0, 60);
+      const { cityName, areaName, serviceAreaId, latitude, longitude } = await resolveLocationAndArea(
+        conn,
+        location,
+        address
+      );
+
       await conn.query(
         `INSERT INTO garages
-          (id, owner_user_id, name, slug, contact_phone, contact_email, address, city, area, logo_url, verification_status, rating, reviews_count)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', 0.00, 0)`,
+          (id, owner_user_id, name, slug, contact_phone, contact_email, address, city, area, service_area_id, latitude, longitude, logo_url, verification_status, is_active, rating, reviews_count)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', 1, 0.00, 0)`,
         [
           garageId,
           id,
-          shopName,
+          finalGarageName,
           `${baseSlug || 'garage'}-${Date.now().toString().slice(-5)}`,
           phone || '+880',
           email,
           address || location,
-          location.split(',')[0].trim() || 'Dhaka',
-          location.split(',')[1]?.trim() || location.split(',')[0].trim() || 'Dhaka',
+          cityName,
+          areaName,
+          serviceAreaId,
+          latitude,
+          longitude,
           finalAvatar,
         ]
       );
     } else if (role === 'mechanic') {
-      const mechId = `mech-${Date.now()}`;
+      const mechId = `mech-${Date.now()}-${crypto.randomInt(10, 99)}`;
+      const { cityName, areaName, serviceAreaId, latitude, longitude } = await resolveLocationAndArea(
+        conn,
+        location,
+        address
+      );
+
       await conn.query(
         `INSERT INTO mechanics
-          (id, user_id, full_name, profile_photo_url, phone, city, area, is_independent, is_available, verification_status, rating, reviews_count)
-         VALUES (?, ?, ?, ?, ?, ?, ?, 1, 1, 'draft', 0.00, 0)`,
+          (id, user_id, full_name, profile_photo_url, phone, city, area, service_area_id, latitude, longitude, is_independent, is_available, verification_status, rating, reviews_count)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 1, 'pending', 0.00, 0)`,
         [
           mechId,
           id,
           name,
           finalAvatar,
           phone || '+880',
-          location.split(',')[0].trim() || 'Dhaka',
-          address || location,
+          cityName,
+          areaName,
+          serviceAreaId,
+          latitude,
+          longitude,
         ]
       );
     }
