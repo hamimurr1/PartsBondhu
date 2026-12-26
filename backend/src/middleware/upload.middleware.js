@@ -9,12 +9,14 @@ import { AppError } from '../utils/apiResponse.js';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const BACKEND_ROOT = path.resolve(__dirname, '../..');
 
-// Always anchor storage directories to backend/ regardless of process.cwd()
+// Always anchor relative storage directories to backend/ regardless of process.cwd().
+// Absolute paths (e.g. Railway persistent volume mounts like /data/uploads) resolve as-is.
 const uploadPath = path.resolve(BACKEND_ROOT, env.uploadDir);
 const avatarUploadPath = path.join(uploadPath, 'avatars');
 const providerMediaUploadPath = path.join(uploadPath, 'providers');
-const privateDocsUploadPath = path.resolve(BACKEND_ROOT, 'private_uploads', 'provider-docs');
-const repairAttachmentsUploadPath = path.resolve(BACKEND_ROOT, 'private_uploads', 'repair-attachments');
+const privateUploadRoot = path.resolve(BACKEND_ROOT, env.privateUploadDir);
+const privateDocsUploadPath = path.join(privateUploadRoot, 'provider-docs');
+const repairAttachmentsUploadPath = path.join(privateUploadRoot, 'repair-attachments');
 
 for (const dir of [uploadPath, avatarUploadPath, providerMediaUploadPath, privateDocsUploadPath, repairAttachmentsUploadPath]) {
   if (!fs.existsSync(dir)) {

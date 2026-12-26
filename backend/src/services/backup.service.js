@@ -14,10 +14,10 @@ const execFileAsync = promisify(execFile);
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const BACKEND_ROOT = path.resolve(__dirname, '../..');
 
-const BACKUP_DIR = path.resolve(BACKEND_ROOT, process.env.BACKUP_DIR || 'backups');
+const BACKUP_DIR = path.resolve(BACKEND_ROOT, env.backupDir);
 const MIGRATIONS_DIR = path.resolve(BACKEND_ROOT, 'database/migrations');
-const UPLOADS_DIR = path.resolve(BACKEND_ROOT, env.uploadDir || 'uploads');
-const PRIVATE_UPLOADS_DIR = path.resolve(BACKEND_ROOT, 'private_uploads');
+const UPLOADS_DIR = path.resolve(BACKEND_ROOT, env.uploadDir);
+const PRIVATE_UPLOADS_DIR = path.resolve(BACKEND_ROOT, env.privateUploadDir);
 
 async function snapshotDirectoryTo(srcDir, destDir) {
   if (!fsSync.existsSync(srcDir)) return { fileCount: 0, totalBytes: 0 };

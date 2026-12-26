@@ -13,6 +13,7 @@ export async function runMigrations() {
     port: env.db.port,
     user: env.db.user,
     password: env.db.password,
+    ...(env.db.ssl ? { ssl: env.db.ssl } : {}),
     multipleStatements: true,
     charset: 'utf8mb4',
   });
