@@ -151,62 +151,89 @@ export async function synthesizeMekuSpeech({ text, lang = 'bn-BD' }) {
     .digest('hex');
 
   if (audioCache.has(cacheKey)) {
-    return { buffer: audioCache.get(cacheKey), profile, cached: true, spokenText: cleanText };
+    const entry = audioCache.get(cacheKey);
+    return { buffer: entry.buffer, profile: entry.profile, cached: true, spokenText: cleanText };
   }
 
-  const MAX_ATTEMPTS = 3;
+  const primaryVoiceId = profile.voiceId;
+  const candidateVoices = isBangla
+    ? [{ voiceId: primaryVoiceId, locale: profile.locale }]
+    : [
+        { voiceId: primaryVoiceId, locale: profile.locale },
+        { voiceId: 'en-US-GuyNeural', locale: 'en-US' },
+        { voiceId: 'en-GB-RyanNeural', locale: 'en-GB' },
+      ];
+  const uniqueCandidates = candidateVoices.filter(
+    (item, idx, arr) => arr.findIndex((x) => x.voiceId === item.voiceId) === idx
+  );
+
   let lastErr;
 
-  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
-    const tts = new MsEdgeTTS();
-    try {
-      await tts.setMetadata(profile.voiceId, OUTPUT_FORMAT.AUDIO_24KHZ_96KBITRATE_MONO_MP3);
-      const { audioStream } = tts.toStream(cleanText, {
-        rate: profile.rate,
-        pitch: profile.pitch,
-      });
-      const chunks = [];
-      for await (const chunk of audioStream) {
-        chunks.push(chunk);
-      }
-      const buffer = Buffer.concat(chunks);
-      if (!buffer.length) {
-        throw new AppError(`TTS synthesis returned empty audio for ${profile.voiceId}.`, 502, 'TTS_EMPTY_AUDIO');
-      }
-
-      if (audioCache.size >= MAX_CACHE_ITEMS) {
-        const oldestKey = audioCache.keys().next().value;
-        audioCache.delete(oldestKey);
-      }
-      audioCache.set(cacheKey, buffer);
-
-      return { buffer, profile, cached: false, spokenText: cleanText };
-    } catch (err) {
-      lastErr = err;
-      const isTransientStreamDrop = /Stream closed before the synthesis completed|ECONNRESET|socket hang up/i.test(
-        String(err?.message || '')
-      );
-      if (attempt < MAX_ATTEMPTS && isTransientStreamDrop) {
-        await new Promise((r) => setTimeout(r, 400 * attempt));
-        continue;
-      }
-      if (err instanceof AppError) throw err;
-      throw new AppError(
-        `Speech synthesis service unavailable for ${profile.voiceId}: ${err.message}`,
-        503,
-        'TTS_PROVIDER_UNAVAILABLE'
-      );
-    } finally {
+  for (const candidate of uniqueCandidates) {
+    const attemptsForVoice = candidate.voiceId === primaryVoiceId ? 2 : 1;
+    for (let attempt = 1; attempt <= attemptsForVoice; attempt += 1) {
+      const tts = new MsEdgeTTS();
       try {
-        tts.close();
-      } catch {
-        // ignore socket cleanup error
+        await tts.setMetadata(candidate.voiceId, OUTPUT_FORMAT.AUDIO_24KHZ_96KBITRATE_MONO_MP3);
+        const { audioStream } = tts.toStream(cleanText, {
+          rate: profile.rate,
+          pitch: profile.pitch,
+        });
+        const chunks = [];
+        for await (const chunk of audioStream) {
+          chunks.push(chunk);
+        }
+        const buffer = Buffer.concat(chunks);
+        if (!buffer.length) {
+          throw new AppError(`TTS synthesis returned empty audio for ${candidate.voiceId}.`, 502, 'TTS_EMPTY_AUDIO');
+        }
+
+        const usedProfile =
+          candidate.voiceId === primaryVoiceId
+            ? profile
+            : {
+                ...profile,
+                voiceId: candidate.voiceId,
+                locale: candidate.locale,
+                note: `Fallback male English neural voice (primary ${primaryVoiceId} stream dropped upstream)`,
+              };
+
+        if (audioCache.size >= MAX_CACHE_ITEMS) {
+          const oldestKey = audioCache.keys().next().value;
+          audioCache.delete(oldestKey);
+        }
+        audioCache.set(cacheKey, { buffer, profile: usedProfile });
+
+        return { buffer, profile: usedProfile, cached: false, spokenText: cleanText };
+      } catch (err) {
+        lastErr = err;
+        const isTransientStreamDrop = /Stream closed before the synthesis completed|ECONNRESET|socket hang up/i.test(
+          String(err?.message || '')
+        );
+        if (isTransientStreamDrop) {
+          if (attempt < attemptsForVoice) {
+            await new Promise((r) => setTimeout(r, 350));
+          }
+          continue;
+        }
+        if (err instanceof AppError) throw err;
+        throw new AppError(
+          `Speech synthesis service unavailable for ${candidate.voiceId}: ${err.message}`,
+          503,
+          'TTS_PROVIDER_UNAVAILABLE'
+        );
+      } finally {
+        try {
+          tts.close();
+        } catch {
+          // ignore socket cleanup error
+        }
       }
     }
   }
 
   throw new AppError(
-    `Speech synthesis service unavailable for ${profile.voiceId}: ${lastErr?.message || 'unknown error'}`,
+    `Speech synthesis service unavailable for ${primaryVoiceId}: ${lastErr?.message || 'unknown error'}`,
     503,
     'TTS_PROVIDER_UNAVAILABLE'
   );
