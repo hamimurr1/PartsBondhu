@@ -19,6 +19,8 @@ export default function MarketplacePage() {
   const initialSearch = searchParams.get('search') || '';
   const initialCategory = searchParams.get('category') || '';
   const initialBrand = searchParams.get('brand') || '';
+  const initialModel = searchParams.get('model') || '';
+  const initialSubsystem = searchParams.get('subsystem') || '';
   const initialCondition = searchParams.get('condition') || '';
   const initialLocation = searchParams.get('location') || '';
 
@@ -26,8 +28,9 @@ export default function MarketplacePage() {
   const [searchTerm, setSearchTerm] = useState(initialSearch);
   const [selectedCategory, setSelectedCategory] = useState(initialCategory);
   const [selectedBrand, setSelectedBrand] = useState(initialBrand);
+  const [selectedModel, setSelectedModel] = useState(initialModel);
   const [selectedCondition, setSelectedCondition] = useState(initialCondition); // '' | 'new' | 'used'
-  const [selectedSubsystem, setSelectedSubsystem] = useState('');
+  const [selectedSubsystem, setSelectedSubsystem] = useState(initialSubsystem);
   const [selectedLocation, setSelectedLocation] = useState(initialLocation);
   const [onlyVerified, setOnlyVerified] = useState(false);
   const [onlyInStock, setOnlyInStock] = useState(false);
@@ -36,14 +39,16 @@ export default function MarketplacePage() {
   const [viewMode, setViewMode] = useState('grid'); // 'grid' | 'list'
   const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
 
-  // Sync with searchParams if URL changes externally
+  // Sync ALL filter params cleanly when URL changes externally (prevents stale filters)
   useEffect(() => {
-    if (searchParams.get('category') !== null) {
-      setSelectedCategory(searchParams.get('category') || '');
-    }
-    if (searchParams.get('search') !== null) {
-      setSearchTerm(searchParams.get('search') || '');
-    }
+    setSelectedCategory(searchParams.get('category') || '');
+    setSearchTerm(searchParams.get('search') || '');
+    setSelectedBrand(searchParams.get('brand') || '');
+    setSelectedModel(searchParams.get('model') || '');
+    setSelectedSubsystem(searchParams.get('subsystem') || '');
+    setSelectedCondition(searchParams.get('condition') || '');
+    setSelectedLocation(searchParams.get('location') || '');
+    setCurrentPage(1);
   }, [searchParams]);
 
   // Pagination
@@ -84,6 +89,16 @@ export default function MarketplacePage() {
         if (!bMatch) return false;
       }
 
+      // Model (matches primary model or compatibility list)
+      if (selectedModel) {
+        const mSel = selectedModel.toLowerCase();
+        const mMatch =
+          (p.model || '').toLowerCase().includes(mSel) ||
+          (Array.isArray(p.compatibility) &&
+            p.compatibility.some((c) => (c.model || c.model_name || '').toLowerCase().includes(mSel)));
+        if (!mMatch) return false;
+      }
+
       // Condition: New vs Used
       if (selectedCondition && p.condition !== selectedCondition) return false;
 
@@ -112,7 +127,7 @@ export default function MarketplacePage() {
       if (sortBy === 'rating') return b.rating - a.rating;
       return (b.isPopular ? 1 : 0) - (a.isPopular ? 1 : 0);
     });
-  }, [products, searchTerm, selectedCategory, selectedBrand, selectedCondition, selectedSubsystem, selectedLocation, onlyVerified, onlyInStock, maxPrice, sortBy]);
+  }, [products, searchTerm, selectedCategory, selectedBrand, selectedModel, selectedCondition, selectedSubsystem, selectedLocation, onlyVerified, onlyInStock, maxPrice, sortBy]);
 
   // Paginated items
   const totalPages = Math.ceil(filteredProducts.length / itemsPerPage);
@@ -125,6 +140,7 @@ export default function MarketplacePage() {
     setSearchTerm('');
     setSelectedCategory('');
     setSelectedBrand('');
+    setSelectedModel('');
     setSelectedCondition('');
     setSelectedSubsystem('');
     setSelectedLocation('');
@@ -136,7 +152,7 @@ export default function MarketplacePage() {
   };
 
   const activeFiltersCount = [
-    searchTerm, selectedCategory, selectedBrand, selectedCondition, selectedSubsystem, selectedLocation, onlyVerified, onlyInStock
+    searchTerm, selectedCategory, selectedBrand, selectedModel, selectedCondition, selectedSubsystem, selectedLocation, onlyVerified, onlyInStock
   ].filter(Boolean).length;
 
   const quickSearchTags = [
@@ -508,6 +524,18 @@ export default function MarketplacePage() {
                 <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white text-[#14213D] border border-[#AEBBCB]/40 text-xs font-medium shadow-sm">
                   Brand: {selectedBrand}
                   <button onClick={() => setSelectedBrand('')}><X className="w-3 h-3" /></button>
+                </span>
+              )}
+              {selectedModel && (
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white text-[#14213D] border border-[#AEBBCB]/40 text-xs font-medium shadow-sm">
+                  Model: {selectedModel}
+                  <button onClick={() => setSelectedModel('')}><X className="w-3 h-3" /></button>
+                </span>
+              )}
+              {selectedSubsystem && (
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white text-[#14213D] border border-[#AEBBCB]/40 text-xs font-medium shadow-sm">
+                  {SUBSYSTEMS.find(s => s.id === selectedSubsystem)?.name || selectedSubsystem}
+                  <button onClick={() => setSelectedSubsystem('')}><X className="w-3 h-3" /></button>
                 </span>
               )}
               {selectedCondition && (

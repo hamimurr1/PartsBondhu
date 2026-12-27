@@ -3,6 +3,10 @@
 @tailwind utilities;
 
 @layer base {
+  html, body {
+    overflow-x: clip;
+  }
+
   body {
     @apply bg-[#F3F5F8] text-[#182235] antialiased font-sans;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";

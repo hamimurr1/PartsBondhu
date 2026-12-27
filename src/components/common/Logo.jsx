@@ -6,10 +6,10 @@ export default function Logo({ size = 'default', light = true }) {
   const isSmall = size === 'sm';
 
   return (
-    <Link to="/" className="inline-flex items-center gap-2 sm:gap-2.5 group shrink-0 select-none">
+    <Link to="/" className="inline-flex items-center gap-1.5 sm:gap-2.5 group shrink-0 select-none">
       {/* Precision Motorsport Gear-Hub Emblem with Midnight Navy & Racing Red */}
       <div className={`relative flex items-center justify-center rounded-xl bg-gradient-to-br from-[#252D3A] via-[#14213D] to-[#14213D] text-white shadow-sm border border-[#AEBBCB]/30 transition-all duration-300 group-hover:scale-105 group-hover:border-[#C92A2A]/70 ${
-        isLarge ? 'w-11 h-11' : isSmall ? 'w-8 h-8' : 'w-8 h-8 sm:w-9 sm:h-9'
+        isLarge ? 'w-11 h-11' : isSmall ? 'w-7 h-7 sm:w-8 sm:h-8' : 'w-7 h-7 sm:w-9 sm:h-9'
       }`}>
         {/* Intricate Hub SVG */}
         <svg 
@@ -38,13 +38,13 @@ export default function Logo({ size = 'default', light = true }) {
       {/* Brand Typography */}
       <div className="flex flex-col">
         <div className={`font-heading font-bold tracking-tight flex items-baseline leading-none ${
-          isLarge ? 'text-2xl' : isSmall ? 'text-base sm:text-lg' : 'text-lg sm:text-xl'
+          isLarge ? 'text-2xl' : isSmall ? 'text-base sm:text-lg' : 'text-base sm:text-xl'
         } ${light ? 'text-[#F3F5F8]' : 'text-[#14213D]'}`}>
           <span className="font-bold tracking-tight">Parts</span>
           <span className="text-[#C92A2A] font-bold">Bondhu</span>
           <span className="w-1.5 h-1.5 rounded-full bg-[#C92A2A] ml-0.5 inline-block" />
         </div>
-        <span className="text-[8px] sm:text-[9px] tracking-[0.2em] uppercase font-mono text-[#AEBBCB] mt-0.5 hidden xs:block">
+        <span className="text-[8px] sm:text-[9px] tracking-[0.2em] uppercase font-mono text-[#AEBBCB] mt-0.5 hidden sm:block">
           Automotive Discovery
         </span>
       </div>

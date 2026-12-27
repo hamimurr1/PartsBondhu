@@ -76,7 +76,7 @@ export const BRANDS_BY_MACHINE = {
   ],
   tractors: [
     { id: 'sonalika', name: 'Sonalika', origin: 'India', popularModels: ['DI 35', 'DI 750', 'Tiger DI 50', 'Sikander'] },
-    { id: 'mahindra_tr', name: 'Mahindra', origin: 'India', popularModels: ['575 DI', '275 DI TU', 'Yuvo 575'] },
+    { id: 'mahindra', name: 'Mahindra', origin: 'India', popularModels: ['575 DI', '275 DI TU', 'Yuvo 575'] },
     { id: 'tafe', name: 'Tafe / Massey Ferguson', origin: 'India', popularModels: ['MF 241 DI', 'MF 1035', 'Tafe 45 DI'] },
     { id: 'swaraj', name: 'Swaraj', origin: 'India', popularModels: ['744 FE', '855 FE', '735 FE'] }
   ],
@@ -107,7 +107,10 @@ export const SUBSYSTEMS = [
   { id: 'transmission', name: 'Transmission & Clutch', nameBn: 'ট্রান্সমিশন ও ক্লাচ', icon: 'Cog', count: 3410 },
   { id: 'body_chassis', name: 'Body & Exterior', nameBn: 'বডি ও এক্সটেরিয়র', icon: 'Shield', count: 5120 },
   { id: 'interior', name: 'Interior Accessories', nameBn: 'ইন্টেরিয়র অ্যাক্সেসরিজ', icon: 'Layers', count: 1480 },
-  { id: 'tyres_wheels', name: 'Tyres & Wheels', nameBn: 'টায়ার ও হুইল', icon: 'CircleDot', count: 1920 }
+  { id: 'tyres_wheels', name: 'Tyres & Wheels', nameBn: 'টায়ার ও হুইল', icon: 'CircleDot', count: 1920 },
+  { id: 'fuel_air', name: 'Fuel & Air System', nameBn: 'ফুয়েল ও এয়ার সিস্টেম', icon: 'Wind', count: 0 },
+  { id: 'exhaust', name: 'Exhaust System', nameBn: 'এক্সহস্ট সিস্টেম', icon: 'Wind', count: 0 },
+  { id: 'sensors_ecu', name: 'Sensors & ECU', nameBn: 'সেন্সর ও ইসিইউ', icon: 'Cpu', count: 0 }
 ];
 
 export const SHOPS = [

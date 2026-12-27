@@ -19,12 +19,38 @@ export const MarketplaceProvider = ({ children }) => {
 
   const refreshCatalog = useCallback(async () => {
     try {
-      const [prodRes, shopsRes] = await Promise.allSettled([
-        apiRequest('/products?limit=100'),
+      const [firstProdRes, shopsRes] = await Promise.allSettled([
+        apiRequest('/products?limit=100&page=1'),
         marketplaceApi.discoverShops(),
       ]);
-      if (prodRes.status === 'fulfilled' && prodRes.value?.success && Array.isArray(prodRes.value.data) && prodRes.value.data.length > 0) {
-        setProducts(prodRes.value.data);
+      if (
+        firstProdRes.status === 'fulfilled' &&
+        firstProdRes.value?.success &&
+        Array.isArray(firstProdRes.value.data) &&
+        firstProdRes.value.data.length > 0
+      ) {
+        let allItems = [...firstProdRes.value.data];
+        const totalPages = Math.min(10, Number(firstProdRes.value.meta?.totalPages || 1));
+        if (totalPages > 1) {
+          const rest = await Promise.allSettled(
+            Array.from({ length: totalPages - 1 }, (_, i) =>
+              apiRequest(`/products?limit=100&page=${i + 2}`)
+            )
+          );
+          for (const r of rest) {
+            if (r.status === 'fulfilled' && r.value?.success && Array.isArray(r.value.data)) {
+              allItems = allItems.concat(r.value.data);
+            }
+          }
+        }
+        // Deduplicate by id in case pagination overlaps
+        const seen = new Set();
+        const uniqueItems = allItems.filter((item) => {
+          if (!item?.id || seen.has(item.id)) return false;
+          seen.add(item.id);
+          return true;
+        });
+        setProducts(uniqueItems);
         setCatalogSource('mysql-database');
       }
       if (shopsRes.status === 'fulfilled' && shopsRes.value?.success && Array.isArray(shopsRes.value.data?.shops) && shopsRes.value.data.shops.length > 0) {

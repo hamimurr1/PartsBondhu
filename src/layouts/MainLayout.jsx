@@ -10,7 +10,7 @@ import ForcePasswordChangeModal from '../components/auth/ForcePasswordChangeModa
 
 export default function MainLayout() {
   return (
-    <div className="min-h-screen flex flex-col bg-bg-light text-text-primary selection:bg-brand-orange selection:text-white">
+    <div className="min-h-screen w-full overflow-x-clip flex flex-col bg-bg-light text-text-primary selection:bg-brand-orange selection:text-white">
       {/* Primary Sticky Header */}
       <Navbar />
 
@@ -18,7 +18,7 @@ export default function MainLayout() {
       <CategoryBar />
 
       {/* Main Page Content */}
-      <main className="flex-1">
+      <main className="flex-1 min-w-0">
         <Outlet />
       </main>
 
