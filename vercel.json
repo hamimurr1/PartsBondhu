@@ -1,9 +1,14 @@
+
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "vite",
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "rewrites": [
+    {
+      "source": "/uploads/(.*)",
+      "destination": "https://backend-production-eed965f4.up.railway.app/uploads/$1"
+    },
     {
       "source": "/(.*)",
       "destination": "/index.html"
