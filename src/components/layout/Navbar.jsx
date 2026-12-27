@@ -24,7 +24,7 @@ export default function Navbar() {
 
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  const { user, isAuthenticated, authSource, logout, switchRole } = useAuth();
+  const { user, isAuthenticated, authSource, logout } = useAuth();
   const { cartCount, wishlist, language, toggleLanguage, setIsAiOpen } = useMarketplace();
 
   const userMenuRef = useRef(null);
@@ -168,95 +168,25 @@ export default function Navbar() {
           {/* Right: Demo Role Switcher & Language Switcher */}
           <div className="flex items-center gap-3 shrink-0">
             
-            {/* Quick Demo Persona Dropdown */}
-            <div className="relative" ref={roleMenuRef}>
-              <button
-                onClick={() => setIsRoleMenuOpen(!isRoleMenuOpen)}
+            {/* Current Session Role Indicator (no unauthenticated persona switching) */}
+            {isAuthenticated ? (
+              <Link
+                to={getDashboardPath()}
                 className="h-5 px-2 rounded bg-[#252D3A]/60 hover:bg-[#252D3A] text-[#F3F5F8] border border-[#AEBBCB]/25 transition-all duration-200 flex items-center gap-1 text-[10px] font-semibold tracking-tight"
-                title="Switch demo persona for testing dashboards"
               >
                 <UserCheck className="w-3 h-3 text-[#C92A2A]" />
                 <span className="text-[#AEBBCB]">Role:</span>
                 <span className="text-[#C92A2A] font-bold">{currentRoleLabel}</span>
-                <ChevronDown className="w-3 h-3 text-[#AEBBCB]" />
-              </button>
-
-              <AnimatePresence>
-                {isRoleMenuOpen && (
-                  <motion.div
-                    initial={{ opacity: 0, y: -4, scale: 0.96 }}
-                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                    exit={{ opacity: 0, y: -4, scale: 0.96 }}
-                    transition={{ duration: 0.15 }}
-                    className="absolute right-0 mt-1.5 w-48 bg-[#14213D] border border-[#AEBBCB]/25 rounded-xl shadow-2xl py-1.5 z-50 text-xs backdrop-blur-2xl"
-                  >
-                    <div className="px-3 py-1 text-[10px] font-semibold text-[#AEBBCB] uppercase tracking-wider">
-                      Switch Demo View
-                    </div>
-
-                    <button
-                      onClick={() => { switchRole('customer'); setIsRoleMenuOpen(false); }}
-                      className={`w-full text-left px-3 py-1.5 hover:bg-[#252D3A]/60 flex items-center justify-between text-xs transition-colors ${
-                        user?.role === 'customer' ? 'text-[#C92A2A] font-bold' : 'text-[#F3F5F8]'
-                      }`}
-                    >
-                      <span>Buyer / Garage</span>
-                      {user?.role === 'customer' && <span className="w-1.5 h-1.5 rounded-full bg-[#C92A2A]" />}
-                    </button>
-
-                    <button
-                      onClick={() => { switchRole('merchant'); setIsRoleMenuOpen(false); }}
-                      className={`w-full text-left px-3 py-1.5 hover:bg-[#252D3A]/60 flex items-center justify-between text-xs transition-colors ${
-                        user?.role === 'merchant' ? 'text-[#C92A2A] font-bold' : 'text-[#F3F5F8]'
-                      }`}
-                    >
-                      <span>Shop Merchant</span>
-                      {user?.role === 'merchant' && <span className="w-1.5 h-1.5 rounded-full bg-[#C92A2A]" />}
-                    </button>
-
-                    <button
-                      onClick={() => { switchRole('individual_seller'); setIsRoleMenuOpen(false); }}
-                      className={`w-full text-left px-3 py-1.5 hover:bg-[#252D3A]/60 flex items-center justify-between text-xs transition-colors ${
-                        user?.role === 'individual_seller' ? 'text-[#C92A2A] font-bold' : 'text-[#F3F5F8]'
-                      }`}
-                    >
-                      <span>Individual Seller</span>
-                      {user?.role === 'individual_seller' && <span className="w-1.5 h-1.5 rounded-full bg-[#C92A2A]" />}
-                    </button>
-
-                    <button
-                      onClick={() => { switchRole('garage_owner'); setIsRoleMenuOpen(false); }}
-                      className={`w-full text-left px-3 py-1.5 hover:bg-[#252D3A]/60 flex items-center justify-between text-xs transition-colors ${
-                        user?.role === 'garage_owner' ? 'text-[#C92A2A] font-bold' : 'text-[#F3F5F8]'
-                      }`}
-                    >
-                      <span>Garage Owner</span>
-                      {user?.role === 'garage_owner' && <span className="w-1.5 h-1.5 rounded-full bg-[#C92A2A]" />}
-                    </button>
-
-                    <button
-                      onClick={() => { switchRole('mechanic'); setIsRoleMenuOpen(false); }}
-                      className={`w-full text-left px-3 py-1.5 hover:bg-[#252D3A]/60 flex items-center justify-between text-xs transition-colors ${
-                        user?.role === 'mechanic' ? 'text-[#C92A2A] font-bold' : 'text-[#F3F5F8]'
-                      }`}
-                    >
-                      <span>Mechanic</span>
-                      {user?.role === 'mechanic' && <span className="w-1.5 h-1.5 rounded-full bg-[#C92A2A]" />}
-                    </button>
-
-                    <button
-                      onClick={() => { switchRole('admin'); setIsRoleMenuOpen(false); }}
-                      className={`w-full text-left px-3 py-1.5 hover:bg-[#252D3A]/60 flex items-center justify-between text-xs transition-colors ${
-                        user?.role === 'admin' ? 'text-[#C92A2A] font-bold' : 'text-[#F3F5F8]'
-                      }`}
-                    >
-                      <span>Platform Admin</span>
-                      {user?.role === 'admin' && <span className="w-1.5 h-1.5 rounded-full bg-[#C92A2A]" />}
-                    </button>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
+              </Link>
+            ) : (
+              <Link
+                to="/login"
+                className="h-5 px-2 rounded bg-[#252D3A]/60 hover:bg-[#252D3A] text-[#F3F5F8] border border-[#AEBBCB]/25 transition-all duration-200 flex items-center gap-1 text-[10px] font-semibold tracking-tight"
+              >
+                <UserCheck className="w-3 h-3 text-[#AEBBCB]" />
+                <span className="text-[#F3F5F8]">Sign In</span>
+              </Link>
+            )}
 
             <span className="w-[1px] h-3 bg-[#252D3A]" />
 
@@ -489,7 +419,7 @@ export default function Navbar() {
                       className="w-6 h-6 rounded-full object-cover ring-1 ring-[#C92A2A] shrink-0"
                     />
                     <span className="hidden xl:block text-xs font-semibold max-w-[65px] truncate">
-                      {user.name.split(' ')[0]}
+                      {user?.name ? user.name.split(' ')[0] : 'Account'}
                     </span>
                     <ChevronDown className="w-3 h-3 text-[#AEBBCB]" />
                   </button>

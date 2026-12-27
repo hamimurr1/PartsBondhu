@@ -16,14 +16,14 @@ export default function CheckoutPage() {
 
   const defaultAddr = addresses.find((a) => a.isDefault) || addresses[0];
   const [selectedAddressId, setSelectedAddressId] = useState(defaultAddr?.id || null);
-  const [fullName, setFullName] = useState(defaultAddr?.recipientName || user?.name || 'Tarek Mahmud');
-  const [phoneNumber, setPhoneNumber] = useState(defaultAddr?.phone || user?.phone || '+880 1711-223344');
-  const [address, setAddress] = useState(defaultAddr?.streetAddress || 'House 14, Road 5, Mirpur DOHS, Dhaka');
+  const [fullName, setFullName] = useState(defaultAddr?.recipientName || user?.name || '');
+  const [phoneNumber, setPhoneNumber] = useState(defaultAddr?.phone || user?.phone || '');
+  const [address, setAddress] = useState(defaultAddr?.streetAddress || '');
   const [city, setCity] = useState(defaultAddr?.city || 'Dhaka');
   const [district, setDistrict] = useState(defaultAddr?.city || 'Dhaka');
   const [deliveryMethod, setDeliveryMethod] = useState('courier');
   const [paymentMethod, setPaymentMethod] = useState('bkash'); // 'cod' | 'bkash' | 'nagad' | 'online_card'
-  const [walletNumber, setWalletNumber] = useState('01711223344');
+  const [walletNumber, setWalletNumber] = useState('');
 
   const [serverQuote, setServerQuote] = useState(null);
   const [checkoutError, setCheckoutError] = useState('');

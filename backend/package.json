@@ -4,6 +4,9 @@
   "description": "PartsBondhu Automotive Spare Parts Discovery & Multi-Vendor Backend API",
   "type": "module",
   "main": "server.js",
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "dev": "node --watch server.js",
     "start": "node server.js",

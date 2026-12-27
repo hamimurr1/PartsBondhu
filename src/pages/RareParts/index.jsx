@@ -21,9 +21,9 @@ export default function RarePartsPage() {
 
   // Customer Request Form State
   const [customerReq, setCustomerReq] = useState({
-    customerName: user?.name || 'Tarek Mahmud',
-    customerCity: user?.location || 'Dhaka',
-    customerPhone: user?.phone || '+880 1711-223344',
+    customerName: user?.name || '',
+    customerCity: user?.location || '',
+    customerPhone: user?.phone || '',
     machineType: 'Motorcycles',
     brand: 'Yamaha',
     model: 'FZ-S V2',

@@ -11,8 +11,8 @@ export default function LoginPage() {
   const redirect = searchParams.get('redirect') || '/';
 
   const { login, showToast } = useAuth();
-  const [identifier, setIdentifier] = useState('tarek@partsbondhu.com');
-  const [password, setPassword] = useState('password123');
+  const [identifier, setIdentifier] = useState('');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [selectedRole, setSelectedRole] = useState('customer');
   const [submitting, setSubmitting] = useState(false);

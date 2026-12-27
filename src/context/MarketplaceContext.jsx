@@ -39,70 +39,48 @@ export const MarketplaceProvider = ({ children }) => {
     refreshCatalog();
   }, [refreshCatalog]);
 
-  // Cart
+  // Cart (empty by default for new guest visitors — never pre-populated with demo user items)
   const [cart, setCart] = useState(() => {
-    const saved = localStorage.getItem('partsbondhu_cart');
-    return saved
-      ? JSON.parse(saved)
-      : [
-          { product: PRODUCTS[0], quantity: 2 },
-          { product: PRODUCTS[2], quantity: 1 },
-        ];
+    try {
+      const saved = localStorage.getItem('partsbondhu_cart');
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
   });
   const [serverCartSummary, setServerCartSummary] = useState(null);
 
-  // Wishlist
+  // Wishlist (empty by default for guests)
   const [wishlist, setWishlist] = useState(() => {
-    const saved = localStorage.getItem('partsbondhu_wishlist');
-    return saved ? JSON.parse(saved) : ['pb-001', 'pb-005'];
+    try {
+      const saved = localStorage.getItem('partsbondhu_wishlist');
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
   });
 
-  // Saved addresses
-  const [addresses, setAddresses] = useState(() => [
-    {
-      id: 1,
-      label: 'Home / Primary Residence',
-      recipientName: 'Tarek Mahmud',
-      phone: '+880 1711-223344',
-      city: 'Dhaka',
-      streetAddress: 'House 14, Road 5, Mirpur DOHS, Dhaka-1216',
-      isDefault: true,
-    },
-  ]);
+  // Saved addresses (never pre-seeded with a demo user's personal info)
+  const [addresses, setAddresses] = useState([]);
 
   // Rare Parts Requests
   const [rareRequests, setRareRequests] = useState(() => {
-    const saved = localStorage.getItem('partsbondhu_rare_requests');
-    return saved ? JSON.parse(saved) : RARE_PARTS_REQUESTS;
+    try {
+      const saved = localStorage.getItem('partsbondhu_rare_requests');
+      return saved ? JSON.parse(saved) : RARE_PARTS_REQUESTS;
+    } catch {
+      return RARE_PARTS_REQUESTS;
+    }
   });
 
-  // Orders history
+  // Orders history (never pre-seeded with a demo user's personal orders)
   const [orders, setOrders] = useState(() => {
-    const saved = localStorage.getItem('partsbondhu_orders');
-    return saved
-      ? JSON.parse(saved)
-      : [
-          {
-            id: 'ORD-99201',
-            date: '2026-11-20',
-            items: [
-              {
-                name: 'Yamaha FZ-S V2/V3 Genuine Rear Disc Brake Pad Set',
-                price: 1350,
-                quantity: 1,
-                partNumber: '2FB-W0046-00',
-              },
-            ],
-            subtotal: 1350,
-            deliveryFee: 120,
-            total: 1470,
-            status: 'delivered',
-            paymentMethod: 'bkash',
-            paymentStatus: 'paid',
-            deliveryAddress: 'House 14, Road 5, Mirpur DOHS, Dhaka',
-            trackingNumber: 'REDX-DH-884920',
-          },
-        ];
+    try {
+      const saved = localStorage.getItem('partsbondhu_orders');
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
   });
 
   const [language, setLanguage] = useState(() => localStorage.getItem('partsbondhu_lang') || 'en');
@@ -125,12 +103,25 @@ export const MarketplaceProvider = ({ children }) => {
     refreshRareRequests();
   }, [refreshRareRequests]);
 
+  const prevAuthRef = React.useRef(isApiAuthenticated);
+
   // Sync user-owned resources from backend when authenticated via JWT
   const syncAuthenticatedUserData = useCallback(async () => {
     if (!isApiAuthenticated) {
       setServerCartSummary(null);
+      setAddresses([]);
+      setOrders([]);
+      if (prevAuthRef.current) {
+        setCart([]);
+        setWishlist([]);
+        localStorage.removeItem('partsbondhu_cart');
+        localStorage.removeItem('partsbondhu_wishlist');
+        localStorage.removeItem('partsbondhu_orders');
+      }
+      prevAuthRef.current = false;
       return;
     }
+    prevAuthRef.current = true;
 
     try {
       const [cartRes, wishRes, addrRes, ordRes] = await Promise.allSettled([

@@ -1,6 +1,7 @@
 import React from 'react';
-import { Routes, Route, Navigate } from 'react-router-dom';
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import MainLayout from '../layouts/MainLayout';
+import { useAuth } from '../context/AuthContext';
 
 // Pages
 import HomePage from '../pages/Home';
@@ -50,6 +51,16 @@ function NotFoundPage() {
   );
 }
 
+function ProtectedRoute({ children }) {
+  const { isAuthenticated } = useAuth();
+  const location = useLocation();
+  if (!isAuthenticated) {
+    const redirect = encodeURIComponent(location.pathname + location.search);
+    return <Navigate to={`/login?redirect=${redirect}`} replace />;
+  }
+  return children;
+}
+
 export default function AppRoutes() {
   return (
     <Routes>
@@ -64,23 +75,23 @@ export default function AppRoutes() {
         <Route path="garages/:id" element={<GarageDetailPage />} />
         <Route path="mechanics" element={<MechanicsDiscoveryPage />} />
         <Route path="mechanics/:id" element={<MechanicDetailPage />} />
-        <Route path="book-service" element={<BookServicePage />} />
+        <Route path="book-service" element={<ProtectedRoute><BookServicePage /></ProtectedRoute>} />
         <Route path="rare-parts-request" element={<RarePartsPage />} />
         <Route path="ai-assistant" element={<AiAssistantPage />} />
         <Route path="cart" element={<CartPage />} />
-        <Route path="checkout" element={<CheckoutPage />} />
+        <Route path="checkout" element={<ProtectedRoute><CheckoutPage /></ProtectedRoute>} />
         <Route path="login" element={<LoginPage />} />
         <Route path="register" element={<RegisterPage />} />
-        <Route path="customer-dashboard" element={<CustomerDashboard />} />
-        <Route path="merchant-dashboard" element={<MerchantDashboard />} />
-        <Route path="seller-dashboard" element={<SellerDashboard />} />
-        <Route path="garage-dashboard" element={<GarageDashboardPage />} />
-        <Route path="mechanic-dashboard" element={<MechanicDashboardPage />} />
-        <Route path="repair-jobs/:id" element={<RepairJobDetailPage />} />
-        <Route path="vehicles/:vehicleId/history" element={<VehicleHistoryPage />} />
-        <Route path="admin-dashboard" element={<AdminDashboard />} />
-        <Route path="super-admin" element={<SuperAdminDashboard />} />
-        <Route path="profile" element={<ProfilePage />} />
+        <Route path="customer-dashboard" element={<ProtectedRoute><CustomerDashboard /></ProtectedRoute>} />
+        <Route path="merchant-dashboard" element={<ProtectedRoute><MerchantDashboard /></ProtectedRoute>} />
+        <Route path="seller-dashboard" element={<ProtectedRoute><SellerDashboard /></ProtectedRoute>} />
+        <Route path="garage-dashboard" element={<ProtectedRoute><GarageDashboardPage /></ProtectedRoute>} />
+        <Route path="mechanic-dashboard" element={<ProtectedRoute><MechanicDashboardPage /></ProtectedRoute>} />
+        <Route path="repair-jobs/:id" element={<ProtectedRoute><RepairJobDetailPage /></ProtectedRoute>} />
+        <Route path="vehicles/:vehicleId/history" element={<ProtectedRoute><VehicleHistoryPage /></ProtectedRoute>} />
+        <Route path="admin-dashboard" element={<ProtectedRoute><AdminDashboard /></ProtectedRoute>} />
+        <Route path="super-admin" element={<ProtectedRoute><SuperAdminDashboard /></ProtectedRoute>} />
+        <Route path="profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
         <Route path="about" element={<AboutPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
