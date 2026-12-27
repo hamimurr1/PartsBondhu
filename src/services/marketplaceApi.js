@@ -1,4 +1,4 @@
-import { apiRequest, API_BASE_URL, getStoredToken } from './apiClient';
+import { apiRequest, API_BASE_URL, getStoredToken, resolveApiUrl } from './apiClient';
 
 export const marketplaceApi = {
   // Cart
@@ -456,7 +456,7 @@ export const marketplaceApi = {
 
 export async function downloadProtectedPdf(apiPath, fallbackFilename = 'partsbondhu-invoice.pdf') {
   const token = getStoredToken();
-  const res = await fetch(`${API_BASE_URL}${apiPath}`, {
+  const res = await fetch(resolveApiUrl(apiPath), {
     headers: token ? { Authorization: `Bearer ${token}` } : {},
   });
   if (!res.ok) {
@@ -474,8 +474,8 @@ export async function downloadProtectedPdf(apiPath, fallbackFilename = 'partsbon
 }
 
 export async function fetchPrivateDocumentUrl(viewPath) {
-  const token = typeof window !== 'undefined' ? window.localStorage.getItem('partsbondhu_token') : null;
-  const res = await fetch(viewPath, {
+  const token = getStoredToken();
+  const res = await fetch(resolveApiUrl(viewPath), {
     headers: token ? { Authorization: `Bearer ${token}` } : {},
   });
   if (!res.ok) {

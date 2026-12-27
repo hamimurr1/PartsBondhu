@@ -9,6 +9,19 @@ const rawBaseUrl =
 export const API_BASE_URL = rawBaseUrl.replace(/\/+$/, '');
 export const TOKEN_STORAGE_KEY = 'partsbondhu_token';
 
+/**
+ * Resolves an API path against API_BASE_URL without duplicating the /api/v1 prefix.
+ * Leaves absolute http(s) URLs untouched.
+ */
+export function resolveApiUrl(path = '') {
+  if (/^https?:\/\//i.test(path)) return path;
+  const normalizedPath = path.startsWith('/') ? path : `/${path}`;
+  if (API_BASE_URL.endsWith('/api/v1') && normalizedPath.startsWith('/api/v1/')) {
+    return `${API_BASE_URL}${normalizedPath.slice('/api/v1'.length)}`;
+  }
+  return `${API_BASE_URL}${normalizedPath}`;
+}
+
 export function getStoredToken() {
   try {
     return typeof window !== 'undefined' ? window.localStorage.getItem(TOKEN_STORAGE_KEY) : null;
@@ -41,7 +54,7 @@ export async function apiRequest(path, { method = 'GET', body, headers = {}, tim
   };
 
   try {
-    const res = await fetch(`${API_BASE_URL}${path}`, {
+    const res = await fetch(resolveApiUrl(path), {
       method,
       headers: requestHeaders,
       body: body === undefined ? undefined : (isFormData ? body : JSON.stringify(body)),

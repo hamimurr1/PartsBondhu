@@ -77,7 +77,7 @@ export default function MechanicsDiscoveryPage() {
     } catch (err) {
       setError(
         err.isNetworkError
-          ? 'Could not reach the PartsBondhu backend API (port 5000). Verify the backend server and MySQL database are running, then click Retry.'
+          ? 'Could not reach the PartsBondhu backend API. Check your internet connection or verify the API server is running and allows this origin (CORS), then click Retry.'
           : err.message || 'Unable to load verified mechanics right now.'
       );
       setMechanics([]);
