@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import Logo from '../../components/common/Logo';
 import { useAuth } from '../../context/AuthContext';
+import { validateBangladeshiPhone } from '../../utils/phoneValidation';
 
 const ALLOWED_AVATAR_MIMES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
 const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
@@ -22,6 +23,7 @@ export default function RegisterPage() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
+  const [phoneError, setPhoneError] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -62,6 +64,13 @@ export default function RegisterPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    const phoneCheck = validateBangladeshiPhone(phone);
+    if (!phoneCheck.valid) {
+      setPhoneError(phoneCheck.error);
+      showToast(phoneCheck.errorEn, 'error');
+      return;
+    }
+    setPhoneError('');
     if (password.length < 6) {
       showToast('Password must be at least 6 characters long.', 'error');
       return;
@@ -280,10 +289,31 @@ export default function RegisterPage() {
                 type="tel"
                 required
                 value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                placeholder="+880 1700-000000"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-brand-orange"
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setPhone(val);
+                  if (!val.trim()) {
+                    setPhoneError('');
+                  } else {
+                    const check = validateBangladeshiPhone(val);
+                    setPhoneError(check.valid ? '' : check.error);
+                  }
+                }}
+                placeholder="01712345678 or +8801712345678"
+                aria-invalid={Boolean(phoneError)}
+                className={`w-full px-3.5 py-2.5 rounded-xl border text-sm focus:outline-none ${
+                  phoneError
+                    ? 'border-rose-400 focus:border-rose-500 bg-rose-50/30'
+                    : 'border-slate-200 focus:border-brand-orange'
+                }`}
               />
+              {phoneError ? (
+                <p className="mt-1 text-[11px] text-rose-600 font-medium leading-snug">{phoneError}</p>
+              ) : (
+                <p className="mt-1 text-[11px] text-slate-400">
+                  Format: 01XXXXXXXXX, +8801XXXXXXXXX, or 8801XXXXXXXXX
+                </p>
+              )}
             </div>
           </div>
 

@@ -1,7 +1,7 @@
 import { pool } from '../config/db.js';
 import { AppError } from '../utils/apiResponse.js';
 import { findUserById, findUserByPhone } from '../models/user.model.js';
-import { normalizePhoneDigits } from '../utils/bootstrapSuperAdmin.js';
+import { validateBangladeshiPhone } from '../utils/phoneValidation.js';
 import { safeDeleteLocalUpload, validateUploadedImageContent } from '../utils/fileSecurity.js';
 import { uploadPath } from '../middleware/upload.middleware.js';
 import { logAuditAction } from './audit.service.js';
@@ -92,16 +92,16 @@ export async function updateCompleteProfileForUser(userId, body = {}, { ipAddres
   if (body.phone !== undefined) {
     const trimmed = String(body.phone || '').trim();
     if (trimmed) {
-      const norm = normalizePhoneDigits(trimmed);
-      if (!norm) {
-        throw new AppError('Please provide a valid phone number.', 400, 'VALIDATION_ERROR');
+      const phoneCheck = validateBangladeshiPhone(trimmed);
+      if (!phoneCheck.valid) {
+        throw new AppError(phoneCheck.error, 400, 'INVALID_PHONE_NUMBER');
       }
-      const existingOwner = await findUserByPhone(trimmed);
+      const existingOwner = await findUserByPhone(phoneCheck.canonical);
       if (existingOwner && existingOwner.id !== userId) {
         throw new AppError('This phone number is already registered with another account.', 409, 'PHONE_EXISTS');
       }
-      nextPhone = trimmed;
-      nextNormPhone = norm;
+      nextPhone = phoneCheck.e164;
+      nextNormPhone = phoneCheck.canonical;
     } else {
       nextPhone = null;
       nextNormPhone = null;

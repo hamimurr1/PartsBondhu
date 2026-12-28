@@ -11,6 +11,15 @@ import {
   getTopicById,
   matchTroubleshootingTopic,
 } from '../data/automotiveKnowledgeBase.js';
+import {
+  buildLocalReasonedReply,
+  detectConversationLanguage,
+  extractSymptomSignals,
+  getLlmConfig,
+  isExplicitPartPurchaseQuery,
+  normalizeAutomotiveText,
+  tryLlmTechnicianReasoning,
+} from './mekuReasoner.service.js';
 
 export function getAiProviderCapabilities() {
   const visionProvider = process.env.AI_VISION_PROVIDER && process.env.AI_VISION_PROVIDER !== 'none'
@@ -20,12 +29,17 @@ export function getAiProviderCapabilities() {
     : process.env.OPENAI_API_KEY
     ? 'openai-vision'
     : null;
+  const llm = getLlmConfig();
 
   return {
-    nlu: 'partsbondhu-automotive-nlu-v4',
+    nlu: 'partsbondhu-automotive-reasoner-v5',
+    reasoningMode: llm.configured ? 'llm-grounded' : 'local-diagnostic-reasoner',
+    llmConfigured: llm.configured,
+    llmProvider: llm.provider,
     knowledgeTopics: AUTOMOTIVE_TOPICS.length,
     languages: ['bn', 'en', 'banglish'],
     databaseGrounded: true,
+    multiSymptomReasoning: true,
     troubleshootingEnabled: true,
     voicePipeline: {
       ttsProvider: 'edge-neural',
@@ -35,7 +49,7 @@ export function getAiProviderCapabilities() {
     },
     visionConfigured: Boolean(visionProvider),
     visionProvider: visionProvider || 'awaiting-vision-api-key',
-    setupDoc: 'Set GEMINI_API_KEY or OPENAI_API_KEY and AI_VISION_PROVIDER in backend/.env to enable automated photo recognition.',
+    setupDoc: 'Set GEMINI_API_KEY or OPENAI_API_KEY in backend/.env to enable server-side LLM chat reasoning and automated photo recognition.',
   };
 }
 
@@ -52,6 +66,8 @@ const EMPTY_INQUIRY = {
   activeTopicId: '',
   symptomSeverity: '',
   lastIntent: '',
+  reportedSymptoms: [],
+  detectedLang: '',
 };
 
 /**
@@ -283,9 +299,17 @@ export async function searchDatabaseParts(inquiry) {
   return items;
 }
 
-export async function handleAiChat({ message, inquiryState = {}, vehicleContext = {}, language = 'bn', actorUser = null }) {
-  const q = message.toLowerCase().trim();
-  const isBangla = language === 'bn';
+export async function handleAiChat({
+  message,
+  inquiryState = {},
+  vehicleContext = {},
+  language = 'bn',
+  actorUser = null,
+  conversationHistory = [],
+}) {
+  const q = normalizeAutomotiveText(message);
+  const detectedLang = detectConversationLanguage(message, language);
+  const isBangla = language === 'bn' || detectedLang === 'bn' || detectedLang === 'banglish';
   const timestamp = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
   // Phase 6: Authenticated, DB-backed Repair Job Card / Diagnosis / Estimate / Invoice / Warranty / History Queries
@@ -498,11 +522,137 @@ export async function handleAiChat({ message, inquiryState = {}, vehicleContext 
   }
 
   const updated = extractSlotsFromText(message, baseline);
+  const { current: currentSymptoms, merged: mergedSymptoms } = extractSymptomSignals(
+    message,
+    inquiryState?.reportedSymptoms || []
+  );
+  const explicitPartPurchase = isExplicitPartPurchaseQuery(message);
+  const hasAnyActiveSymptom = currentSymptoms.length > 0;
+
+  // -------------------------------------------------------------------------
+  // 1) Smart Multi-Symptom Reasoning, Safety-Critical Priority & Follow-Ups
+  //    ALWAYS runs BEFORE spare-part shopping so critical issues like
+  //    "গাড়ির ব্রেক কাজ করছে না" are never misread as "buy brake pad".
+  // -------------------------------------------------------------------------
+  const smartReasoned =
+    (!explicitPartPurchase || currentSymptoms.some((s) => ['brake_failure', 'brake_fluid_leak', 'brake_soft_pedal', 'engine_overheating', 'coolant_leak', 'sudden_power_loss'].includes(s)))
+      ? buildLocalReasonedReply({
+          message,
+          inquiryState,
+          detectedLang,
+          currentSymptoms,
+          mergedSymptoms,
+        })
+      : null;
+
+  if (smartReasoned && (smartReasoned.mode !== 'contextual-followup' || inquiryState?.activeTopicId)) {
+    const cityFilter = ['Dhaka', 'Gazipur', 'Chattogram', 'Narsingdi', 'Narayanganj', 'Cumilla', 'Sylhet'].includes(updated.location)
+      ? updated.location
+      : '';
+    const areaFilter = updated.location && !cityFilter ? updated.location : '';
+
+    const [verifiedGarages, verifiedMechanics] = await Promise.all([
+      discoverGarages({
+        city: cityFilter,
+        area: areaFilter,
+        serviceCategory: smartReasoned.serviceCategory || '',
+        vehicleCategory: updated.machineType || '',
+        verifiedOnly: true,
+      }).catch(() => []),
+      discoverMechanics({
+        city: cityFilter,
+        area: areaFilter,
+        specialty: smartReasoned.serviceCategory || '',
+        vehicleCategory: updated.machineType || '',
+      }).catch(() => []),
+    ]);
+
+    let liveParts = [];
+    if (updated.brand && updated.model && smartReasoned.parts?.[0]) {
+      try {
+        const partRes = await queryProducts({
+          brand: updated.brand,
+          model: updated.model,
+          search: smartReasoned.parts[0],
+          limit: 3,
+        });
+        liveParts = partRes.items || [];
+      } catch {
+        liveParts = [];
+      }
+    }
+
+    // Optional server-side LLM enrichment when GEMINI_API_KEY / OPENAI_API_KEY is configured
+    const llmReply = await tryLlmTechnicianReasoning({
+      message,
+      conversationHistory,
+      detectedLang,
+      vehicleSummary: [updated.brand, updated.model, updated.year].filter(Boolean).join(' '),
+      reportedSymptoms: mergedSymptoms,
+      liveContext: {
+        garages: verifiedGarages.slice(0, 2),
+        mechanics: verifiedMechanics.slice(0, 2),
+        parts: liveParts,
+      },
+    });
+
+    const finalTextBn = llmReply && (detectedLang === 'bn' || detectedLang === 'banglish') ? llmReply.text : smartReasoned.textBn;
+    const finalTextEn = llmReply && detectedLang === 'en' ? llmReply.text : smartReasoned.textEn;
+
+    return {
+      id: `meku-${Date.now()}`,
+      sender: 'ai',
+      isDemo: false,
+      source: llmReply ? `llm-${llmReply.provider}` : 'mysql-database',
+      reasoningMode: llmReply ? 'llm-grounded' : smartReasoned.mode,
+      outcomeState: smartReasoned.severity === 'critical' ? 'not-found' : 'speaking',
+      topicId: smartReasoned.topicId,
+      severity: smartReasoned.severity,
+      detectedLanguage: detectedLang,
+      updatedInquiry: {
+        ...updated,
+        partName: '', // Do not carry a symptom keyword like "brake" into part-shopping slots
+        activeTopicId: smartReasoned.topicId,
+        symptomSeverity: smartReasoned.severity,
+        lastIntent:
+          smartReasoned.mode === 'contextual-followup' || smartReasoned.isFollowUp
+            ? 'troubleshooting_followup'
+            : 'troubleshooting',
+        reportedSymptoms: mergedSymptoms,
+        detectedLang,
+      },
+      textBn: finalTextBn,
+      textEn: finalTextEn,
+      spokenTextBn: smartReasoned.spokenTextBn,
+      spokenTextEn: smartReasoned.spokenTextEn,
+      quickReplies: smartReasoned.quickReplies || [],
+      safetyNotice:
+        smartReasoned.severity === 'critical'
+          ? (detectedLang === 'en'
+              ? 'Safety-critical issue: Do not drive an unsafe vehicle. Arrange qualified inspection or towing.'
+              : detectedLang === 'banglish'
+                ? 'Safety-critical somossa: Gari chaliye risk niben na — safe jaygay theme mechanic ba tow dakun.'
+                : 'গুরুত্বপূর্ণ নিরাপত্তা সতর্কতা: ঝুঁকিপূর্ণ অবস্থায় গাড়ি চালাবেন না — দক্ষ মেকানিক বা টো সার্ভিস ডাকুন।')
+          : undefined,
+      recommendedProducts: liveParts.map((p) => ({
+        ...p,
+        aiFitmentNote: `Related part for ${updated.brand} ${updated.model} (verify before purchase)`,
+      })),
+      recommendedGarages: verifiedGarages.slice(0, 2),
+      recommendedMechanics: verifiedMechanics.slice(0, 2),
+      suggestedActions: [
+        { label: isBangla ? 'গ্যারেজ দেখুন' : 'Browse Garages', to: '/garages' },
+        { label: isBangla ? 'মেকানিক খুঁজুন' : 'Find a Mechanic', to: '/mechanics' },
+        { label: isBangla ? 'সার্ভিস বুক করুন' : 'Book Service', to: '/book-service' },
+      ],
+      time: timestamp,
+    };
+  }
 
   // -------------------------------------------------------------------------
   // Automotive Troubleshooting Follow-Up Narrowing (remembers activeTopicId)
   // -------------------------------------------------------------------------
-  if (inquiryState?.activeTopicId) {
+  if (inquiryState?.activeTopicId && !hasAnyActiveSymptom) {
     const prevTopic = getTopicById(inquiryState.activeTopicId);
     if (prevTopic) {
       const followUp = buildDiagnosticFollowUp({ topic: prevTopic, message, isBangla });
@@ -537,11 +687,14 @@ export async function handleAiChat({ message, inquiryState = {}, vehicleContext 
           outcomeState: prevTopic.severity === 'critical' ? 'not-found' : 'speaking',
           topicId: prevTopic.id,
           severity: prevTopic.severity,
+          detectedLanguage: detectedLang,
           updatedInquiry: {
             ...updated,
             activeTopicId: prevTopic.id,
             symptomSeverity: prevTopic.severity,
             lastIntent: 'troubleshooting_followup',
+            reportedSymptoms: mergedSymptoms,
+            detectedLang,
           },
           textBn: followUp.textBn,
           textEn: followUp.textEn,
@@ -893,18 +1046,63 @@ export async function handleAiChat({ message, inquiryState = {}, vehicleContext 
     };
   }
 
+  // Optional server-side LLM fallback for unfamiliar / nuanced queries when API key exists
+  const llmFallback = await tryLlmTechnicianReasoning({
+    message,
+    conversationHistory,
+    detectedLang,
+    vehicleSummary: [updated.brand, updated.model, updated.year].filter(Boolean).join(' '),
+    reportedSymptoms: mergedSymptoms,
+    liveContext: {},
+  });
+
+  if (llmFallback) {
+    return {
+      id: `meku-${Date.now()}`,
+      sender: 'ai',
+      isDemo: false,
+      source: `llm-${llmFallback.provider}`,
+      reasoningMode: 'llm-grounded',
+      outcomeState: 'speaking',
+      detectedLanguage: detectedLang,
+      updatedInquiry: { ...updated, reportedSymptoms: mergedSymptoms, detectedLang },
+      textBn: llmFallback.text,
+      textEn: llmFallback.text,
+      spokenTextBn: llmFallback.text.slice(0, 400),
+      spokenTextEn: llmFallback.text.slice(0, 400),
+      recommendedProducts: [],
+      suggestedActions: [
+        { label: isBangla ? 'গ্যারেজ খুঁজুন' : 'Browse Garages', to: '/garages' },
+        { label: isBangla ? 'সব পার্টস দেখুন' : 'Browse Marketplace', to: '/marketplace' },
+      ],
+      time: timestamp,
+    };
+  }
+
+  // Honest, context-aware uncertainty fallback — avoids repetitive generic intro phrases!
+  const alreadyHasContext = Boolean(inquiryState?.activeTopicId || mergedSymptoms.length > 0 || conversationHistory.length > 1);
   return {
     id: `meku-${Date.now()}`,
     sender: 'ai',
     isDemo: false,
     source: 'mysql-database',
+    reasoningMode: 'uncertainty-clarification',
     outcomeState: 'speaking',
-    updatedInquiry: updated,
-    textBn: 'আমি আপনার গাড়ি বা বাইকের **সমস্যা ডায়াগনোসিস**, **সঠিক স্পেয়ার পার্টস**, অথবা **নিকটবর্তী গ্যারেজ/মেকানিক** খুঁজে দিতে পারি। যেমন: *"Amar gari start hocche na"*, *"গাড়ি গরম হয়ে যাচ্ছে"*, বা *"Toyota Axio 2015 brake pad lagbe"*।',
-    textEn: 'I can help troubleshoot **vehicle symptoms**, find **compatible spare parts**, or locate **nearby garages & mechanics**. Try *"Amar gari start hocche na"*, *"My bike is making noise near the chain"*, or *"Toyota Axio 2015 brake pad"*.',
-    quickReplies: isBangla
-      ? ['Amar gari start hocche na.', 'গাড়ি গরম হয়ে যাচ্ছে।', 'Amar car er jonno brake pad lagbe.']
-      : ['Amar gari start hocche na.', 'My bike is making noise near the chain.', 'Toyota Axio 2015 brake pad'],
+    detectedLanguage: detectedLang,
+    updatedInquiry: { ...updated, reportedSymptoms: mergedSymptoms, detectedLang },
+    textBn: detectedLang === 'banglish'
+      ? (alreadyHasContext
+          ? 'Ekhono puro sure hoye cause bola jacche na — problem-ta kokhon beshi hoy (chola obosthay, start-er somoy, naki brake/gear use korle) ebong kono warning light/sound ache ki na bolun?'
+          : 'Apnar kothata ektu clear kore bolle bhalo help korte parbo: gari ba bike-e thik ki symptom dekhchen (jamon start, brake, overheat, sound, AC, naki kono specific part lagbe)?')
+      : (alreadyHasContext
+          ? 'সরাসরি না দেখে ও পর্যাপ্ত লক্ষণ ছাড়া নিশ্চিত কারণ বলা সম্ভব নয়। সমস্যাটি **ঠিক কখন** বেশি দেখা দেয় (স্টার্টের সময়, চলন্ত অবস্থায়, নাকি জ্যামে) এবং কোনো **শব্দ, গন্ধ বা ওয়ার্নিং লাইট** আছে কি না বলবেন?'
+          : 'আরও ভালোভাবে সাহায্য করতে বলুন — আপনার গাড়ি বা বাইকে **ঠিক কী লক্ষণ** দেখা যাচ্ছে (যেমন ব্রেক, স্টার্ট, ওভারহিটিং, শব্দ, AC, গিয়ার), নাকি কোনো নির্দিষ্ট **স্পেয়ার পার্টস** খুঁজছেন?'),
+    textEn: alreadyHasContext
+      ? "I can't be certain without a bit more detail (and never pretend to have inspected the car physically). When exactly does this happen — at startup, while driving, in traffic, or when braking — and are there any warning lights or noises?"
+      : 'To give you practical guidance rather than guessing, tell me the specific symptom you notice (e.g., braking, starting, overheating, unusual noise, power loss, AC, or gear shifting), or the part you need.',
+    quickReplies: detectedLang === 'en'
+      ? ['Brakes are not working properly', 'Engine starts then stops', 'Car is overheating']
+      : ['গাড়ির ব্রেক কাজ করছে না।', 'গাড়ি স্টার্ট হয়ে বন্ধ হয়ে যাচ্ছে।', 'গাড়ি গরম হয়ে যাচ্ছে।'],
     recommendedProducts: [],
     suggestedActions: [
       { label: isBangla ? 'গ্যারেজ খুঁজুন' : 'Browse Garages', to: '/garages' },

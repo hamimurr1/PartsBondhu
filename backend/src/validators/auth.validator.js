@@ -1,5 +1,5 @@
 import { AppError } from '../utils/apiResponse.js';
-import { normalizePhoneDigits } from '../utils/bootstrapSuperAdmin.js';
+import { validateBangladeshiPhone } from '../utils/phoneValidation.js';
 
 const ALLOWED_REGISTER_ROLES = new Set([
   'customer',
@@ -15,8 +15,9 @@ export function validateRegisterInput(body = {}) {
   const email = String(body.email || '').trim().toLowerCase();
   const password = String(body.password || '');
   const confirmPassword = body.confirmPassword !== undefined ? String(body.confirmPassword) : null;
-  const phone = body.phone ? String(body.phone).trim() : null;
-  const normalizedPhone = normalizePhoneDigits(phone);
+  const rawPhone = body.phone !== undefined && body.phone !== null ? String(body.phone).trim() : '';
+  let phone = null;
+  let normalizedPhone = null;
   const role = String(body.role || 'customer').trim().toLowerCase();
   const shopName = body.shopName ? String(body.shopName).trim() : null;
   const location = body.location ? String(body.location).trim() : 'Dhaka, Bangladesh';
@@ -42,8 +43,13 @@ export function validateRegisterInput(body = {}) {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     throw new AppError('Please provide a valid email address.', 400, 'VALIDATION_ERROR');
   }
-  if (phone && !normalizedPhone) {
-    throw new AppError('Please provide a valid phone number (at least 7 digits).', 400, 'VALIDATION_ERROR');
+  if (rawPhone) {
+    const phoneCheck = validateBangladeshiPhone(rawPhone);
+    if (!phoneCheck.valid) {
+      throw new AppError(phoneCheck.error, 400, 'INVALID_PHONE_NUMBER');
+    }
+    phone = phoneCheck.e164;
+    normalizedPhone = phoneCheck.canonical;
   }
   if (password.length < 6 || password.length > 128) {
     throw new AppError('Password must be between 6 and 128 characters long.', 400, 'VALIDATION_ERROR');

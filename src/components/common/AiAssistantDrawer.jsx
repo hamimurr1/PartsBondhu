@@ -129,6 +129,10 @@ export default function AiAssistantDrawer() {
       inquiryState: drawerInquiry,
       language: drawerLang,
       products,
+      conversationHistory: messages.slice(-10).map((m) => ({
+        sender: m.sender,
+        text: m.sender === 'user' ? m.text : (drawerLang === 'bn' ? (m.textBn || m.textEn) : (m.textEn || m.textBn)),
+      })),
     });
 
     if (aiReply.updatedInquiry) {

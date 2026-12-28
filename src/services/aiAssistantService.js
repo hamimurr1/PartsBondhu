@@ -89,6 +89,8 @@ export const EMPTY_INQUIRY = {
   activeTopicId: '',
   symptomSeverity: '',
   lastIntent: '',
+  reportedSymptoms: [],
+  detectedLang: '',
 };
 
 /**
@@ -559,14 +561,15 @@ export async function sendAssistantMessage({
   vehicleContext = {},
   language = 'bn',
   products = [],
+  conversationHistory = [],
 }) {
   // Attempt live Node/MySQL backend API first when running inside browser
   if (typeof window !== 'undefined') {
     try {
       const apiRes = await apiRequest('/ai/chat', {
         method: 'POST',
-        body: { message, inquiryState, vehicleContext, language },
-        timeoutMs: 6000,
+        body: { message, inquiryState, vehicleContext, language, conversationHistory },
+        timeoutMs: 8000,
       });
       if (apiRes?.success && apiRes?.data) {
         return apiRes.data;
@@ -576,11 +579,50 @@ export async function sendAssistantMessage({
     }
   }
 
-  await delay(650);
+  await delay(450);
 
   const q = (message || '').toLowerCase().trim();
   const isBangla = language === 'bn';
   const timestamp = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+  // Offline safety-first guard for critical brake failure & overheating
+  if (
+    /(ব্রেক ফেল|brake fail|no brakes?|zero brakes?)/i.test(q) ||
+    (/(ব্রেক|brake)/i.test(q) && /(কাজ করছে না|কাজ করে না|ধরছে না|kaj korche na|not working|dhore na)/i.test(q))
+  ) {
+    return {
+      id: `meku-${Date.now()}`,
+      sender: 'ai',
+      isDemo: true,
+      outcomeState: 'not-found',
+      severity: 'critical',
+      updatedInquiry: { ...inquiryState, activeTopicId: 'brake_failure', symptomSeverity: 'critical' },
+      textBn:
+        'এটা খুবই গুরুত্বপূর্ণ **safety issue**। গাড়ি চালানো বন্ধ রাখুন। গাড়ি চলন্ত অবস্থায় থাকলে accelerator ছেড়ে নিরাপদভাবে ধীরে থামার চেষ্টা করুন এবং নিরাপদ জায়গায় গাড়ি সরান। ব্রেক পেডেল কি একেবারে নিচে চলে যাচ্ছে, নাকি চাপ দিলে শক্ত লাগছে? কোনো brake warning light জ্বলছে?',
+      textEn:
+        'This is a **critical safety emergency** — do NOT continue driving. Release the accelerator, slow down safely, and pull completely off the road. Does the brake pedal sink to the floor or feel rock-hard? Is any brake warning light on?',
+      recommendedProducts: [],
+      suggestedActions: [{ label: isBangla ? 'গ্যারেজ খুঁজুন' : 'Browse Garages', to: '/garages' }],
+      time: timestamp,
+    };
+  }
+  if (/(ওভারহিট|overheat|গরম হয়ে যাচ্ছে|গরম হয়ে যাচ্ছে|gorom hoye)/i.test(q)) {
+    return {
+      id: `meku-${Date.now()}`,
+      sender: 'ai',
+      isDemo: true,
+      outcomeState: 'not-found',
+      severity: 'critical',
+      updatedInquiry: { ...inquiryState, activeTopicId: 'engine_overheating', symptomSeverity: 'critical' },
+      textBn:
+        'ইঞ্জিন গরম হয়ে যাওয়া **জরুরি সতর্কতা** — গাড়ি নিরাপদ জায়গায় থামিয়ে ইঞ্জিন বন্ধ রাখুন ও ঠান্ডা হতে দিন। **গরম অবস্থায় কখনো রেডিয়েটর ক্যাপ খুলবেন না।** জ্যামে দাঁড়ালে বেশি হচ্ছে, নাকি চলন্ত অবস্থায়ও?',
+      textEn:
+        'Overheating is a **critical warning** — pull over safely, turn off the engine, and let it cool. **NEVER open a hot radiator cap.** Does this happen mainly in traffic or while moving steadily?',
+      recommendedProducts: [],
+      suggestedActions: [{ label: isBangla ? 'গ্যারেজ খুঁজুন' : 'Browse Garages', to: '/garages' }],
+      time: timestamp,
+    };
+  }
 
   // Friendly Greeting
   if (/^(hi|hello|hey|assalamu|salam|হ্যালো|হাই|সালাম|আসসালামু)/i.test(q) && q.split(/\s+/).length <= 6) {

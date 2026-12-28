@@ -362,6 +362,10 @@ export default function AiAssistantPage() {
       vehicleContext: activeSession.vehicleContext || {},
       language: mekuLang,
       products,
+      conversationHistory: (activeSession.messages || []).slice(-10).map((m) => ({
+        sender: m.sender,
+        text: m.sender === 'user' ? m.text : (mekuLang === 'bn' ? (m.textBn || m.textEn) : (m.textEn || m.textBn)),
+      })),
     });
 
     clearTimeout(searchTimer);

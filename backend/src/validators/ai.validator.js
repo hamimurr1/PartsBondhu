@@ -5,11 +5,20 @@ export function validateChatInput(body = {}) {
   if (!message) {
     throw new AppError('Message text is required.', 400, 'VALIDATION_ERROR');
   }
+  const rawHistory = Array.isArray(body.conversationHistory) ? body.conversationHistory : [];
+  const conversationHistory = rawHistory
+    .slice(-12)
+    .filter((m) => m && typeof m === 'object' && (m.text || m.textBn || m.textEn))
+    .map((m) => ({
+      sender: m.sender === 'ai' ? 'ai' : 'user',
+      text: String(m.text || m.textBn || m.textEn || '').slice(0, 600),
+    }));
   return {
     message,
     inquiryState: body.inquiryState || {},
     vehicleContext: body.vehicleContext || {},
     language: body.language === 'en' ? 'en' : 'bn',
+    conversationHistory,
   };
 }
 

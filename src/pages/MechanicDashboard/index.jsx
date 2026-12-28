@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useMarketplace } from '../../context/MarketplaceContext';
+import { validateBangladeshiPhone } from '../../utils/phoneValidation';
 import { marketplaceApi, fetchPrivateDocumentUrl } from '../../services/marketplaceApi';
 import ProfileManager from '../../components/profile/ProfileManager';
 import RoleRepairWorkspace from '../../components/repairs/RoleRepairWorkspace';
@@ -155,6 +156,11 @@ export default function MechanicDashboardPage() {
 
   const handleSaveProfile = async (e, submitForReview = false) => {
     if (e) e.preventDefault();
+    const phoneCheck = validateBangladeshiPhone(profileForm.phone);
+    if (!phoneCheck.valid) {
+      showToast(phoneCheck.errorEn, 'error');
+      return;
+    }
     try {
       const res = await marketplaceApi.saveMechanicProfile({
         fullName: profileForm.fullName,

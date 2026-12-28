@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useMarketplace } from '../../context/MarketplaceContext';
+import { validateBangladeshiPhone } from '../../utils/phoneValidation';
 import { marketplaceApi, fetchPrivateDocumentUrl } from '../../services/marketplaceApi';
 import ProfileManager from '../../components/profile/ProfileManager';
 import RoleRepairWorkspace from '../../components/repairs/RoleRepairWorkspace';
@@ -158,6 +159,11 @@ export default function GarageDashboardPage() {
 
   const handleSaveGarage = async (e, submitForReview = false) => {
     if (e) e.preventDefault();
+    const phoneCheck = validateBangladeshiPhone(garageForm.contactPhone);
+    if (!phoneCheck.valid) {
+      showToast(phoneCheck.errorEn, 'error');
+      return;
+    }
     try {
       const res = await marketplaceApi.saveOwnedGarageProfile({
         name: garageForm.name,
@@ -236,6 +242,13 @@ export default function GarageDashboardPage() {
 
   const handleInviteMechanic = async (e) => {
     e.preventDefault();
+    if (inviteForm.mode !== 'invite') {
+      const phoneCheck = validateBangladeshiPhone(inviteForm.phone);
+      if (!phoneCheck.valid) {
+        showToast(phoneCheck.errorEn, 'error');
+        return;
+      }
+    }
     try {
       const res = await marketplaceApi.inviteOrRegisterGarageMechanic(inviteForm);
       if (res?.data) setWorkspace(res.data);

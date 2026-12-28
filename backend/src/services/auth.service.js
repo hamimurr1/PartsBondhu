@@ -46,10 +46,14 @@ export async function registerUser(
     throw new AppError('An account with this email already exists.', 409, 'EMAIL_EXISTS');
   }
 
-  if (phone) {
-    const existingPhone = await findUserByPhone(phone);
+  if (normalizedPhone || phone) {
+    const existingPhone = await findUserByPhone(normalizedPhone || phone);
     if (existingPhone) {
-      throw new AppError('An account with this phone number already exists.', 409, 'PHONE_EXISTS');
+      throw new AppError(
+        'An account with this phone number already exists. / এই মোবাইল নম্বর দিয়ে ইতোমধ্যে একটি অ্যাকাউন্ট রয়েছে।',
+        409,
+        'PHONE_EXISTS'
+      );
     }
   }
 

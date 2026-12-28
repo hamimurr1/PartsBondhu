@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createApp } from '../src/app.js';
+import { env } from '../src/config/env.js';
 import { pool } from '../src/config/db.js';
 import { runSeeds } from '../database/seeds/seed.js';
 
@@ -31,7 +32,7 @@ test('1. Health endpoint confirms XAMPP MySQL database connectivity', async () =
   assert.equal(res.status, 200);
   const body = await res.json();
   assert.equal(body.success, true);
-  assert.equal(body.data.database, 'partsbondhu_db');
+  assert.equal(body.data.database, env.db.database);
 });
 
 test('2. Auth registration, login, /me, logout & RBAC work cleanly without leaking password hashes', async () => {

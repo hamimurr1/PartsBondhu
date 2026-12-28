@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { pool } from '../config/db.js';
 import { AppError } from '../utils/apiResponse.js';
+import { validateBangladeshiPhone } from '../utils/phoneValidation.js';
 import { haversineKm, normalizeStringArray, parseJsonArray } from '../utils/geo.js';
 import { safeDeleteLocalUpload, validateUploadedImageContent } from '../utils/fileSecurity.js';
 import { uploadPath } from '../middleware/upload.middleware.js';
@@ -369,13 +370,18 @@ export async function getMechanicWorkspace(userId) {
 
 export async function upsertMechanicProfile(userId, body = {}, ipAddress = null) {
   const fullName = String(body.fullName || '').trim();
-  const phone = String(body.phone || '').trim();
+  const rawPhone = String(body.phone || '').trim();
   const city = String(body.city || '').trim();
   const area = String(body.area || '').trim();
 
-  if (fullName.length < 2 || phone.length < 7 || !city || !area) {
+  if (fullName.length < 2 || !rawPhone || !city || !area) {
     throw new AppError('Full name, phone number, city, and service area are required.', 400, 'VALIDATION_ERROR');
   }
+  const phoneCheck = validateBangladeshiPhone(rawPhone);
+  if (!phoneCheck.valid) {
+    throw new AppError(phoneCheck.error, 400, 'INVALID_PHONE_NUMBER');
+  }
+  const phone = phoneCheck.e164;
 
   const supportedCategories = normalizeStringArray(body.supportedCategories);
   const supportedBrands = normalizeStringArray(body.supportedBrands);

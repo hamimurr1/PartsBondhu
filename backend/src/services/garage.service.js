@@ -4,6 +4,7 @@ import { pool } from '../config/db.js';
 import { AppError } from '../utils/apiResponse.js';
 import { haversineKm, normalizeStringArray, parseJsonArray, slugifyText } from '../utils/geo.js';
 import { normalizePhoneDigits } from '../utils/bootstrapSuperAdmin.js';
+import { validateBangladeshiPhone } from '../utils/phoneValidation.js';
 import { safeDeleteLocalUpload, validateUploadedImageContent } from '../utils/fileSecurity.js';
 import { uploadPath } from '../middleware/upload.middleware.js';
 import { logAuditAction } from './audit.service.js';
@@ -381,15 +382,20 @@ export async function upsertGarageProfile(ownerUserId, body = {}, ipAddress = nu
   const address = String(body.address || '').trim();
   const city = String(body.city || '').trim();
   const area = String(body.area || '').trim();
-  const contactPhone = String(body.contactPhone || '').trim();
+  const rawContactPhone = String(body.contactPhone || '').trim();
 
-  if (name.length < 3 || address.length < 4 || !city || !area || contactPhone.length < 7) {
+  if (name.length < 3 || address.length < 4 || !city || !area || !rawContactPhone) {
     throw new AppError(
       'Garage name, contact phone, street address, city, and area are required.',
       400,
       'VALIDATION_ERROR'
     );
   }
+  const phoneCheck = validateBangladeshiPhone(rawContactPhone);
+  if (!phoneCheck.valid) {
+    throw new AppError(phoneCheck.error, 400, 'INVALID_PHONE_NUMBER');
+  }
+  const contactPhone = phoneCheck.e164;
 
   const facilities = normalizeStringArray(body.facilities);
   const supportedCategories = normalizeStringArray(body.supportedCategories);
@@ -714,17 +720,22 @@ export async function inviteOrRegisterGarageMechanic(ownerUserId, body = {}, ipA
   } else {
     const fullName = String(body.fullName || '').trim();
     const email = String(body.email || '').trim().toLowerCase();
-    const phone = String(body.phone || '').trim();
+    const rawPhone = String(body.phone || '').trim();
     const password = String(body.password || '');
-    const normPhone = normalizePhoneDigits(phone);
 
-    if (fullName.length < 2 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !normPhone || password.length < 6) {
+    if (fullName.length < 2 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !rawPhone || password.length < 6) {
       throw new AppError(
         'Mechanic full name, valid email, phone number, and temporary password (6+ chars) are required.',
         400,
         'VALIDATION_ERROR'
       );
     }
+    const phoneCheck = validateBangladeshiPhone(rawPhone);
+    if (!phoneCheck.valid) {
+      throw new AppError(phoneCheck.error, 400, 'INVALID_PHONE_NUMBER');
+    }
+    const phone = phoneCheck.e164;
+    const normPhone = phoneCheck.canonical;
 
     const [[dupEmail]] = await pool.query('SELECT id FROM users WHERE email = ? LIMIT 1', [email]);
     if (dupEmail) throw new AppError('An account with this email already exists.', 409, 'EMAIL_EXISTS');
