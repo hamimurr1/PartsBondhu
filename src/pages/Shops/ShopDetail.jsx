@@ -8,11 +8,13 @@ import Breadcrumbs from '../../components/common/Breadcrumbs';
 import ProductCard from '../../components/products/ProductCard';
 import { SHOPS } from '../../data/mockData';
 import { useMarketplace } from '../../context/MarketplaceContext';
+import { useAuth } from '../../context/AuthContext';
 import { marketplaceApi } from '../../services/marketplaceApi';
 
 export default function ShopDetailPage() {
   const { shopId } = useParams();
   const { products, shops } = useMarketplace();
+  const { showToast } = useAuth();
 
   const fallbackShop = shops.find((s) => s.id === shopId) || SHOPS.find((s) => s.id === shopId) || SHOPS[0];
   const [liveShop, setLiveShop] = useState(fallbackShop);
@@ -117,7 +119,7 @@ export default function ShopDetailPage() {
                 <span>Call Shop</span>
               </a>
               <button
-                onClick={() => alert(`Direct inquiry message initiated for ${shop.name}`)}
+                onClick={() => showToast(`Direct inquiry message initiated for ${shop.name}.`)}
                 className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-brand-orange hover:bg-brand-orange-hover text-white font-bold text-xs shadow-glow-orange transition-colors"
               >
                 <MessageSquare className="w-3.5 h-3.5" />

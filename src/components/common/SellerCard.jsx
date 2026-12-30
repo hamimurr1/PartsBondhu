@@ -1,10 +1,22 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ShieldCheck, MapPin, Star, Phone, Package, ArrowRight } from 'lucide-react';
+import { ShieldCheck, MapPin, Star, Package, ArrowRight, Store } from 'lucide-react';
 import { motion } from 'framer-motion';
 
 export default function SellerCard({ shop }) {
+  const [coverFailed, setCoverFailed] = useState(false);
+  const [logoFailed, setLogoFailed] = useState(false);
+
   if (!shop) return null;
+
+  const coverUrl = typeof shop.coverImage === 'string' ? shop.coverImage.trim() : '';
+  const logoUrl = typeof shop.image === 'string' ? shop.image.trim() : '';
+  const initials = (shop.name || 'S')
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((word) => word[0]?.toUpperCase() || '')
+    .join('') || 'S';
 
   return (
     <motion.div
@@ -14,12 +26,19 @@ export default function SellerCard({ shop }) {
     >
       {/* Cover Banner */}
       <div className="relative h-28 bg-[#14213D] overflow-hidden">
-        <img
-          src={shop.coverImage}
-          alt={shop.name}
-          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 opacity-80"
-          loading="lazy"
-        />
+        {coverUrl && !coverFailed ? (
+          <img
+            src={coverUrl}
+            alt={shop.name}
+            onError={() => setCoverFailed(true)}
+            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 opacity-80"
+            loading="lazy"
+          />
+        ) : (
+          <div className="w-full h-full bg-gradient-to-br from-[#14213D] via-[#1E3158] to-[#0D1629] flex items-center justify-center">
+            <Store className="w-8 h-8 text-white/25" aria-hidden="true" />
+          </div>
+        )}
         <div className="absolute inset-0 bg-gradient-to-t from-[#14213D]/90 via-transparent to-transparent" />
         
         {shop.badge && (
@@ -31,12 +50,22 @@ export default function SellerCard({ shop }) {
 
       {/* Profile Info */}
       <div className="p-4 pt-0 flex-1 flex flex-col">
-        <div className="flex items-end justify-between -mt-8 mb-3">
-          <img
-            src={shop.image}
-            alt={shop.name}
-            className="w-16 h-16 rounded-xl object-cover border-2 border-white shadow-md bg-white"
-          />
+        <div className="relative z-10 flex items-end justify-between -mt-8 mb-3">
+          {logoUrl && !logoFailed ? (
+            <img
+              src={logoUrl}
+              alt={shop.name}
+              onError={() => setLogoFailed(true)}
+              className="w-16 h-16 rounded-xl object-cover border-2 border-white shadow-md bg-white"
+            />
+          ) : (
+            <div
+              className="w-16 h-16 rounded-xl border-2 border-white shadow-md bg-[#14213D] text-white flex items-center justify-center font-heading font-bold text-lg select-none"
+              aria-label={shop.name}
+            >
+              {initials}
+            </div>
+          )}
           <div className="flex items-center gap-1 text-xs bg-[#C5A46D]/15 border border-[#C5A46D]/30 px-2 py-0.5 rounded-lg text-[#14213D] font-bold">
             <Star className="w-3.5 h-3.5 fill-[#C5A46D] text-[#C5A46D]" />
             <span>{shop.rating}</span>

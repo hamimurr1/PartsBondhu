@@ -307,6 +307,7 @@ export default function GaragesDiscoveryPage() {
               <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
               <input
                 type="text"
+                aria-label="Search garages by name, service, or location"
                 value={filters.search}
                 onChange={(e) => setFilters({ ...filters, search: e.target.value })}
                 placeholder="Search garage name, service, location (e.g. Mirpur, Gulistan, Cumilla)..."
@@ -327,6 +328,7 @@ export default function GaragesDiscoveryPage() {
 
             <input
               type="text"
+              aria-label="Filter garages by area"
               value={filters.area}
               onChange={(e) => setFilters({ ...filters, area: e.target.value })}
               placeholder="Area (e.g. Mirpur, Dhanmondi, Gulistan)"
@@ -359,6 +361,7 @@ export default function GaragesDiscoveryPage() {
 
             <input
               type="text"
+              aria-label="Filter garages by vehicle brand"
               value={filters.brand}
               onChange={(e) => setFilters({ ...filters, brand: e.target.value })}
               placeholder="Vehicle brand (e.g. Toyota, Yamaha)"

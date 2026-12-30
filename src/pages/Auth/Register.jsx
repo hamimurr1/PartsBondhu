@@ -114,11 +114,11 @@ export default function RegisterPage() {
         {/* Header */}
         <div className="text-center space-y-2">
           <div className="flex justify-center mb-2">
-            <Logo size="lg" />
+            <Logo size="lg" light={false} />
           </div>
-          <h2 className="font-heading font-black text-2xl sm:text-3xl text-navy-950">
+          <h1 className="font-heading font-black text-2xl sm:text-3xl text-navy-950">
             Create Your PartsBondhu Account
-          </h2>
+          </h1>
           <p className="text-xs text-slate-500">
             Join thousands of garages, vehicle owners and certified merchants across Bangladesh
           </p>

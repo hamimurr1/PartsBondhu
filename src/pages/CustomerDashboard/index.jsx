@@ -210,7 +210,7 @@ export default function CustomerDashboard() {
       setShowAddAddress(false);
       setAddrForm({ ...addrForm, streetAddress: '' });
     } catch (err) {
-      alert(err.message || 'Unable to save address.');
+      showToast(err.message || 'Unable to save address.', 'error');
     }
   };
 

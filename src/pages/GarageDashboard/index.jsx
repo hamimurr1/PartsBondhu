@@ -351,7 +351,7 @@ export default function GarageDashboardPage() {
         <Building2 className="w-12 h-12 text-[#C92A2A] mx-auto" />
         <h2 className="font-heading font-bold text-2xl text-[#14213D]">Garage Owner Command Portal</h2>
         <p className="text-xs text-slate-500">
-          Please sign in with an authenticated <strong>garage_owner</strong> account (demo: <code>garage@partsbondhu.com</code> / <code>password123</code>) to register your garage, manage mechanics, and handle bookings.
+          Please sign in with an authenticated <strong>garage_owner</strong> account to register your garage, manage mechanics, and handle bookings.
         </p>
         <div className="flex justify-center gap-3">
           <Link to="/login?redirect=/garage-dashboard" className="px-5 py-2.5 rounded-xl bg-[#14213D] text-white text-xs font-bold">

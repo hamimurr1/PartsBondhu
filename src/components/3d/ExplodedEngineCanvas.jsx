@@ -651,6 +651,13 @@ function ExplodedEngineCanvasInner() {
 
     let renderer;
     try {
+      const probeCanvas = document.createElement('canvas');
+      const glProbe = probeCanvas.getContext('webgl2') || probeCanvas.getContext('webgl');
+      if (!glProbe) {
+        setWebGLError('WebGL context unavailable');
+        return;
+      }
+      glProbe.getExtension('WEBGL_lose_context')?.loseContext();
       renderer = new THREE.WebGLRenderer({
         antialias: !isMobile || window.devicePixelRatio < 2,
         alpha: true,

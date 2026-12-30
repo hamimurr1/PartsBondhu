@@ -201,6 +201,7 @@ export default function MarketplacePage() {
               <Search className="w-5 h-5 text-[#AEBBCB] ml-3 shrink-0 pointer-events-none transition-colors" />
               <input
                 type="text"
+                aria-label="Search spare parts by name, brand, model, or OEM part number"
                 value={searchTerm}
                 onChange={(e) => { setSearchTerm(e.target.value); setCurrentPage(1); }}
                 placeholder="Search by part name, brand, model, or OEM part number..."

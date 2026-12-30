@@ -152,9 +152,9 @@ export default function Footer() {
         <div className="pt-10 mt-10 border-t border-[#252D3A] flex flex-col sm:flex-row items-center justify-between text-xs text-[#AEBBCB]/70 gap-4">
           <p>© {new Date().getFullYear()} PartsBondhu Automotive Technologies Ltd. All rights reserved.</p>
           <div className="flex items-center gap-6">
-            <a href="#" className="hover:text-white transition-colors">Privacy Policy</a>
-            <a href="#" className="hover:text-white transition-colors">Terms of Service</a>
-            <a href="#" className="hover:text-white transition-colors">Fitment Warranty Policy</a>
+            <Link to="/privacy" className="hover:text-white transition-colors">Privacy Policy</Link>
+            <Link to="/terms" className="hover:text-white transition-colors">Terms of Service</Link>
+            <Link to="/fitment-warranty" className="hover:text-white transition-colors">Fitment Warranty Policy</Link>
           </div>
         </div>
       </div>

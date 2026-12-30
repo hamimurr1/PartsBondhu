@@ -256,6 +256,7 @@ export default function Navbar() {
               <form onSubmit={handleSearchSubmit} className="hidden md:flex relative items-center group">
                 <input
                   type="text"
+                  aria-label={language === 'bn' ? 'পার্টস খুঁজুন' : 'Search spare parts'}
                   placeholder={language === 'bn' ? 'পার্টস খুঁজুন...' : 'Search parts...'}
                   value={navSearch}
                   onChange={(e) => setNavSearch(e.target.value)}
@@ -534,6 +535,7 @@ export default function Navbar() {
               <form onSubmit={handleSearchSubmit} className="relative">
                 <input
                   type="text"
+                  aria-label="Search spare parts or OEM numbers"
                   placeholder="Search spare parts or OEM numbers..."
                   value={navSearch}
                   onChange={(e) => setNavSearch(e.target.value)}

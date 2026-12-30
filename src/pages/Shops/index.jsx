@@ -110,6 +110,7 @@ export default function ShopsPage() {
           <div className="relative">
             <input
               type="text"
+              aria-label="Search shops by name, hub, or area"
               placeholder="Shop name, hub or area..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
@@ -121,6 +122,7 @@ export default function ShopsPage() {
           <div className="relative">
             <input
               type="text"
+              aria-label="Filter shops stocking part or OEM number"
               placeholder="Filter shops stocking part / OEM #..."
               value={partSearch}
               onChange={(e) => setPartSearch(e.target.value)}
@@ -157,7 +159,7 @@ export default function ShopsPage() {
 
       {/* Map Visual + Results */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        <div className="lg:col-span-5 bg-gradient-to-br from-navy-950 via-navy-900 to-navy-950 text-white rounded-3xl p-6 border border-navy-800 shadow-card sticky top-24 space-y-4">
+        <div className="lg:col-span-5 bg-gradient-to-br from-navy-950 via-navy-900 to-navy-950 text-white rounded-3xl p-6 border border-navy-800 shadow-card lg:sticky lg:top-24 space-y-4">
           <div className="flex items-center justify-between pb-3 border-b border-navy-800">
             <div className="flex items-center gap-2">
               <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping" />

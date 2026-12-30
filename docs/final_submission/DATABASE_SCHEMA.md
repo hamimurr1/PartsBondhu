@@ -1,7 +1,8 @@
 # PartsBondhu — Actual Database Schema Documentation
 
-- **Database:** `partsbondhu_db` (MariaDB 10.4.32, `InnoDB`, `utf8mb4_unicode_ci`)
-- **Total Tables:** `65`
+- **Database:** `partsbondhu_db` (Local XAMPP MariaDB 10.4.32 snapshot; Railway production MariaDB 10.11.20, `InnoDB`, `utf8mb4`)
+- **Total Tables:** `66` *(verified via `information_schema` & `docs/final_submission/database_diagram/SCHEMA_VERIFICATION.md`)*
+- **Total Columns:** `782`
 - **Total Foreign Key Constraints:** `116`
 - **Append-Only Audit Triggers:** `trg_audit_logs_no_update`, `trg_audit_logs_no_delete`
 
@@ -18,6 +19,7 @@
 | 7 | `007_category_alignment.sql` | Standardized 10 automotive spare-part categories & taxonomy alignment |
 | 8 | `008_first_login_credential_flag.sql` | `must_change_password` flag for enforced Super Admin first-login rotation |
 | 9 | `009_immutable_audit_triggers.sql` | MariaDB `BEFORE UPDATE` & `BEFORE DELETE` triggers locking `audit_logs` append-only |
+| 10 | `010_repair_provider_roles.sql` | Repair provider role alignment (applied in live DB; row-count table below reflects earlier local snapshot) |
 
 ## 2. Complete Table Inventory (Exact Live Row Counts & Keys)
 

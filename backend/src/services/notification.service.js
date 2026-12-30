@@ -67,8 +67,9 @@ export async function createNotification(
       return null;
     }
 
+    const safeType = String(type ?? '').trim() || 'system';
     const id = `NOTIF-${Date.now().toString().slice(-6)}-${crypto.randomInt(100, 999)}`;
-    const channelStatus = await dispatchExternalChannels({ userId, type, title, message, conn });
+    const channelStatus = await dispatchExternalChannels({ userId, type: safeType, title, message, conn });
 
     await conn.query(
       `INSERT INTO notifications
@@ -77,7 +78,7 @@ export async function createNotification(
       [
         id,
         userId,
-        type,
+        safeType,
         String(title).slice(0, 180),
         String(message).slice(0, 500),
         linkUrl,

@@ -32,12 +32,13 @@ import RepairJobDetailPage from '../pages/RepairJobs/RepairJobDetail';
 import VehicleHistoryPage from '../pages/VehicleHistory';
 import AboutPage from '../pages/About';
 import AiAssistantPage from '../pages/AiAssistant';
+import PolicyPage from '../pages/Policies';
 
 function NotFoundPage() {
   return (
     <div className="min-h-[60vh] flex flex-col items-center justify-center text-center p-6 space-y-4">
       <div className="font-heading font-black text-6xl text-brand-orange">404</div>
-      <h2 className="font-heading font-bold text-2xl text-navy-950">Page Not Found</h2>
+      <h1 className="font-heading font-bold text-2xl text-navy-950">Page Not Found</h1>
       <p className="text-xs text-slate-500 max-w-sm">
         The spare part or page you requested could not be found. Please check your URL or return to marketplace.
       </p>
@@ -93,6 +94,9 @@ export default function AppRoutes() {
         <Route path="super-admin" element={<ProtectedRoute><SuperAdminDashboard /></ProtectedRoute>} />
         <Route path="profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
         <Route path="about" element={<AboutPage />} />
+        <Route path="privacy" element={<PolicyPage type="privacy" />} />
+        <Route path="terms" element={<PolicyPage type="terms" />} />
+        <Route path="fitment-warranty" element={<PolicyPage type="fitment-warranty" />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>

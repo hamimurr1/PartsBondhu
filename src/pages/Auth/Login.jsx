@@ -95,15 +95,55 @@ export default function LoginPage() {
         {/* Header */}
         <div className="text-center space-y-2">
           <div className="flex justify-center mb-2">
-            <Logo size="lg" />
+            <Logo size="lg" light={false} />
           </div>
-          <h2 className="font-heading font-black text-2xl text-navy-950">
+          <h1 className="font-heading font-black text-2xl text-navy-950">
             Sign In to PartsBondhu
-          </h2>
+          </h1>
           <p className="text-xs text-slate-500">
             Sign in with your email address or registered phone number
           </p>
         </div>
+
+        {redirect && redirect !== '/' && redirect.startsWith('/') && !redirect.startsWith('//') && (
+          <div
+            role="status"
+            className="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-start gap-2.5"
+          >
+            <Lock className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
+            <span>
+              Please sign in to continue to{' '}
+              <strong>
+                {redirect.startsWith('/book-service')
+                  ? 'Service Booking'
+                  : redirect.startsWith('/checkout')
+                  ? 'Checkout'
+                  : redirect.startsWith('/customer-dashboard')
+                  ? 'Customer Dashboard'
+                  : redirect.startsWith('/merchant-dashboard')
+                  ? 'Merchant Dashboard'
+                  : redirect.startsWith('/seller-dashboard')
+                  ? 'Seller Dashboard'
+                  : redirect.startsWith('/garage-dashboard')
+                  ? 'Garage Dashboard'
+                  : redirect.startsWith('/mechanic-dashboard')
+                  ? 'Mechanic Dashboard'
+                  : redirect.startsWith('/super-admin')
+                  ? 'Super Admin Portal'
+                  : redirect.startsWith('/admin-dashboard')
+                  ? 'Admin Portal'
+                  : redirect.startsWith('/profile')
+                  ? 'your Profile'
+                  : redirect.startsWith('/repair-jobs')
+                  ? 'Repair Job Details'
+                  : redirect.startsWith('/vehicles')
+                  ? 'Vehicle History'
+                  : 'the requested page'}
+              </strong>
+              . You will be redirected back automatically after login.
+            </span>
+          </div>
+        )}
 
         {/* Demo Persona Selector (Customer / Merchant / Individual Seller / Standard Admin only — never Super Admin) */}
         <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200 space-y-2">

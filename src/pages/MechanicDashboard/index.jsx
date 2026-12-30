@@ -314,7 +314,7 @@ export default function MechanicDashboardPage() {
         <Wrench className="w-12 h-12 text-[#C92A2A] mx-auto" />
         <h2 className="font-heading font-bold text-2xl text-[#14213D]">Mechanic Technician Workspace</h2>
         <p className="text-xs text-slate-500">
-          Sign in with a <strong>mechanic</strong> account (demo: <code>karim.mechanic@partsbondhu.com</code> / <code>password123</code>) to manage skills, availability, garage invitations, and bookings.
+          Sign in with an authenticated <strong>mechanic</strong> account to manage skills, availability, garage invitations, and bookings.
         </p>
         <div className="flex justify-center gap-3">
           <Link to="/login?redirect=/mechanic-dashboard" className="px-5 py-2.5 rounded-xl bg-[#14213D] text-white text-xs font-bold">Sign In</Link>

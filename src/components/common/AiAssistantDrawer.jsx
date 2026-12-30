@@ -20,6 +20,7 @@ import {
 export default function AiAssistantDrawer() {
   const { pathname } = useLocation();
   const isAiPage = pathname === '/ai-assistant';
+  const isAuthPage = pathname === '/login' || pathname === '/register';
   const {
     isAiOpen,
     setIsAiOpen,
@@ -221,8 +222,8 @@ export default function AiAssistantDrawer() {
 
   return (
     <>
-      {/* Floating Meku Launcher Pill (Hidden inside /ai-assistant) */}
-      {!isAiPage && (
+      {/* Floating Meku Launcher Pill (Hidden on /ai-assistant and auth forms to prevent mobile overlap) */}
+      {!isAiPage && !isAuthPage && (
         <motion.button
           whileHover={{ scale: 1.05 }}
           whileTap={{ scale: 0.95 }}

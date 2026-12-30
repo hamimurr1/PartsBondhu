@@ -292,6 +292,7 @@ export default function MechanicsDiscoveryPage() {
               <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
               <input
                 type="text"
+                aria-label="Search mechanics by name, skill, or area"
                 value={filters.search}
                 onChange={(e) => setFilters({ ...filters, search: e.target.value })}
                 placeholder="Search mechanic name, skill (EFI, clutch, AC, bike), or area..."
@@ -312,6 +313,7 @@ export default function MechanicsDiscoveryPage() {
 
             <input
               type="text"
+              aria-label="Filter mechanics by area"
               value={filters.area}
               onChange={(e) => setFilters({ ...filters, area: e.target.value })}
               placeholder="Area (e.g. Mirpur, Gulistan, Cumilla)"
@@ -344,6 +346,7 @@ export default function MechanicsDiscoveryPage() {
 
             <input
               type="text"
+              aria-label="Filter mechanics by supported vehicle brand"
               value={filters.brand}
               onChange={(e) => setFilters({ ...filters, brand: e.target.value })}
               placeholder="Supported brand (e.g. Toyota, Yamaha)"

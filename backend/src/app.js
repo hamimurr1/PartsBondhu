@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { env } from './config/env.js';
 import apiV1Routes from './routes/index.js';
 import { errorHandler, notFoundHandler } from './middleware/error.middleware.js';
+import { AppError } from './utils/apiResponse.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const BACKEND_ROOT = path.resolve(__dirname, '..');
@@ -26,7 +27,7 @@ export function createApp() {
         if (!origin || env.corsOrigin.includes(origin) || env.nodeEnv === 'development') {
           return callback(null, true);
         }
-        return callback(new Error('Origin not allowed by CORS'));
+        return callback(new AppError('Origin not allowed by CORS', 403, 'CORS_FORBIDDEN'));
       },
       credentials: true,
       exposedHeaders: ['X-Voice-Id', 'X-Voice-Locale', 'X-Voice-Gender', 'X-Voice-Provider', 'X-Voice-Cache'],

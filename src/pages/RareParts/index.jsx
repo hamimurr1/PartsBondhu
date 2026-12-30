@@ -45,7 +45,7 @@ export default function RarePartsPage() {
   const handleCustomerSubmit = (e) => {
     e.preventDefault();
     if (!customerReq.partName || !customerReq.model) {
-      alert('Please fill out the part name and model');
+      showToast('Please fill out the part name and model.', 'error');
       return;
     }
 

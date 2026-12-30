@@ -16,7 +16,7 @@
 ## Technology Stack
 - **Frontend:** React 18, Vite 6, Tailwind CSS 3, React Router 6, Framer Motion, Three.js, Recharts, Leaflet + OpenStreetMap, Lucide Icons.
 - **Backend:** Node.js (ESM), Express 4, MySQL2 (`mysql2/promise`), JWT, bcryptjs, Helmet, CORS, Multer, PDFKit, `msedge-tts`.
-- **Database:** XAMPP MariaDB 10.4.32 (`InnoDB`, `utf8mb4_unicode_ci`, **65 tables**, **116 foreign keys**, **2 immutable audit triggers**).
+- **Database:** Local XAMPP MariaDB 10.4.32; Railway production MariaDB 10.11.20 (`InnoDB`, `utf8mb4`, **66 tables**, **782 columns**, **116 foreign keys**, **10 migrations**, **2 immutable audit triggers**).
 
 ---
 
@@ -51,7 +51,7 @@ npm run build
 - [PROJECT_OVERVIEW.md](PROJECT_OVERVIEW.md) — Problem statement, objectives, scope, and solution.
 - [SYSTEM_ARCHITECTURE.md](SYSTEM_ARCHITECTURE.md) — Full architecture and component design.
 - [DIAGRAMS.md](DIAGRAMS.md) — Use Case, Architecture, Booking Activity, Repair Activity, Job Card Sequence, and Meku AI Sequence Mermaid diagrams.
-- [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md) — Actual MariaDB schema (65 tables, 9 migrations, exact row counts).
+- [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md) — Actual MariaDB schema (66 tables, 10 migrations, local snapshot row counts).
 - [DATABASE_ERD.md](DATABASE_ERD.md) — Actual schema ER diagrams and all 116 foreign key relationships.
 - [API_DOCUMENTATION.md](API_DOCUMENTATION.md) — REST endpoints, authentication, and RBAC matrix.
 - [USER_GUIDE.md](USER_GUIDE.md) — Guides for all platform roles.

@@ -44,7 +44,7 @@ export default function Logo({ size = 'default', light = true }) {
           <span className="text-[#C92A2A] font-bold">Bondhu</span>
           <span className="w-1.5 h-1.5 rounded-full bg-[#C92A2A] ml-0.5 inline-block" />
         </div>
-        <span className="text-[8px] sm:text-[9px] tracking-[0.2em] uppercase font-mono text-[#AEBBCB] mt-0.5 hidden sm:block">
+        <span className={`text-[8px] sm:text-[9px] tracking-[0.2em] uppercase font-mono mt-0.5 hidden sm:block ${light ? 'text-[#AEBBCB]' : 'text-slate-500'}`}>
           Automotive Discovery
         </span>
       </div>
